@@ -58,7 +58,7 @@
     if (!ctx || !ctx.etab) return;
     await sb.from("etab_kv").delete().eq("etab_id", ctx.etab.id).eq("key", k);
   }
- gross var adminContact = {};
+  var adminContact = {};
   function syncContact(v) {
     try {
       var c = (JSON.parse(v).fin || {}).contact || {}, n = { depot: c.depot || "", appel: c.appel || "" };
