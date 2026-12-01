@@ -1,0 +1,50 @@
+# WonGoPro · Supabase · Étape A
+
+## 1. Créer le projet
+1. supabase.com > New project. Choisissez la région la plus proche de vos utilisateurs (Europe en général) et un mot de passe de base de données solide, à garder en lieu sûr.
+2. Sauvegardez le **Project URL** et la clé **anon public** (Project Settings > API).
+   La clé **service_role** ne doit jamais être mise dans l'application ni partagée.
+
+## 2. Créer les tables et les règles (puis garder 002 sous la main)
+SQL Editor > New query > collez `001_schema_etape_A.sql` > Run. À exécuter **une seule fois**.
+Si une erreur apparaît, copiez-moi le message : je corrige le fichier.
+
+## 3. Réglages de connexion (Authentication)
+- Providers > Email : **désactivez « Confirm email »** (vos utilisateurs n'ont pas de vraie boîte e-mail).
+- Convention pour les identifiants : l'application fabrique un e-mail interne
+  `identifiant@slug-du-lycee.wongopro.com` et ne montre que l'identifiant à l'utilisateur.
+
+## 4. Créer l'administrateur de la plateforme
+1. Authentication > Users > Add user : e-mail `admin@wongopro.com`, mot de passe fort, « Auto Confirm User » coché.
+2. Copiez l'identifiant (UUID) de cet utilisateur, puis dans le SQL Editor :
+
+    insert into public.profils (user_id, role, identifiant, nom, is_platform_admin)
+    values ('COLLEZ-ICI-LE-UUID', 'admin', 'admin', 'Administrateur', true);
+
+3. Renseignez vos deux numéros (dépôt Airtel Money, appel) :
+
+    update public.plateforme_config set depot = '07X XX XX XX', appel = '07X XX XX XX' where id = 1;
+
+## 5. Ce que le serveur applique tout seul
+| Règle | Où |
+|---|---|
+| Un lycée ne voit que ses données | RLS sur toutes les tables |
+| Numéro de série WGP-AAAA-0001 | déclencheur à la création du lycée |
+| 5 élèves maximum (PREMIUM non activé), compteur qui ne baisse jamais | déclencheur sur `etab_data` |
+| WonGoPro Exam inaccessible (données `bacblanc.*`, `wongopro.*`) | RLS sur `etab_kv` |
+| Un lycée ne peut pas s'activer lui-même | `abonnements` en lecture seule pour lui |
+| Activation (équivalent de « Enregistrer le paiement ») | fonction `activer_abonnement` |
+| Espace suspendu = plus d'accès aux données | `etab_ouvert()` dans la RLS |
+
+## 6. Ce qui reste côté application (prochaines étapes)
+- Remplacer le stockage navigateur par Supabase (bloc `js/storage.js`) et adapter la connexion.
+- L'impression avec flou et filigrane reste côté navigateur ; le vrai verrou (PDF généré par le serveur) viendra à l'étape B.
+- Étape A : les données d'un lycée sont un seul bloc ; si deux personnes enregistrent en même temps, la version la plus récente gagne. L'application doit relire avant d'écrire (colonne `version`). L'étape B sépare élèves, notes et assiduité en tables pour supprimer ce risque.
+- Tous les membres d'un lycée peuvent lire le bloc de leur lycée : la séparation fine des rôles (parent, enseignant, direction) se fera à l'étape B.
+
+Ce fichier SQL n'a pas été exécuté sur une vraie base Supabase depuis ici : testez-le sur un projet vide avant d'y mettre de vraies données.
+
+## Fichiers
+- `001_schema_etape_A.sql` : à lancer une seule fois (tables, sécurité, verrous, fonctions).
+- `002_outils_administrateur.sql` : vos commandes de tous les jours (activer une offre, suivre les abonnements, suspendre, vérifier).
+  Dans l'éditeur SQL de Supabase, vous êtes reconnu comme administrateur automatiquement.
