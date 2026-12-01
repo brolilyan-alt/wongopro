@@ -4269,27 +4269,59 @@ function doAdminCreate(){loadRegistry();const err=$("aderr");
  if(p1!==p2){err.textContent="Les mots de passe ne correspondent pas";return}
  REGISTRY.admin={id,nom,h:hash(p1),createdAt:new Date().toISOString().slice(0,10)};saveRegistry();platEnter()}
 async function doAdminLogin(){
-  if(!window.WGPSupabase||!WGPSupabase.sb)return doAdminLoginLocal();
   const err=$("aderr");
   if(Date.now()<PSX.lock){err.textContent="Trop d'essais : patientez 30 s";return}
-  const id=($("ad_lid").value||"").trim().toLowerCase(),p=$("ad_lp").value||"";
-  if(!id||!p){err.textContent="Saisissez identifiant et mot de passe";return}
-  err.textContent="Connexion…";
-  try{
-    const sb=WGPSupabase.sb,email=id.indexOf("@")>0?id:id+"@wongopro.com";
-    const r=await sb.auth.signInWithPassword({email:email,password:p});
-    if(r.error)throw new Error("Identifiant ou mot de passe incorrect");
-    const pr=(await sb.from("profils").select("is_platform_admin,etab_id").eq("user_id",r.data.user.id).maybeSingle()).data;
-    if(!pr||!pr.is_platform_admin){await sb.auth.signOut();throw new Error("Ce compte n'est pas administrateur")}
-    PSX.tries=0;err.textContent="";platEnter();
-  }catch(e){if(++PSX.tries>=5){PSX.lock=Date.now()+30000;PSX.tries=0}err.textContent=(e&&e.message)||"Identifiant ou mot de passe incorrect"}
+  const id=($("ad_lid").value||"").trim().toLowerCase(), p=$("ad_lp").value||"";
+  if(!id||!p){err.textContent="Identifiant et mot de passe requis";return}
+
+  /* 1. Tentative Supabase (prioritaire) */
+  if(window.WGPSupabase && WGPSupabase.sb){
+    try{
+      const email = id.includes("@") ? id : id + "@wongopro.com";
+      const {data, error} = await WGPSupabase.sb.auth.signInWithPassword({email, password:p});
+      if(error) throw error;
+
+      const {data: profil, error: perr} = await WGPSupabase.sb
+        .from("profils")
+        .select("is_platform_admin, nom, identifiant")
+        .eq("user_id", data.user.id)
+        .maybeSingle();
+
+      if(perr) throw perr;
+      if(!profil || !profil.is_platform_admin){
+        await WGPSupabase.sb.auth.signOut();
+        throw new Error("Ce compte n'est pas administrateur de la plateforme");
+      }
+
+      /* Succès Supabase → on entre */
+      PSX.tries=0;
+      loadRegistry();
+      REGISTRY.admin = REGISTRY.admin || {};
+      REGISTRY.admin.nom = profil.nom || profil.identifiant || id;
+      REGISTRY.admin.id  = profil.identifiant || id;
+      platEnter();
+      return;
+    }catch(e){
+      console.warn("Admin Supabase échoué :", e.message||e);
+      // on continue vers le fallback local
+    }
+  }
+
+  /* 2. Fallback local (ancien comportement) */
+  doAdminLoginLocal(id, p, err);
 }
-function doAdminLoginLocal(){loadRegistry();const err=$("aderr"),a=REGISTRY.admin;
- if(Date.now()<PSX.lock){err.textContent="Trop d'essais : patientez 30 s";return}
- const id=($("ad_lid").value||"").trim().toLowerCase(),p=$("ad_lp").value||"";
- if(a&&id===a.id&&hash(p)===a.h){PSX.tries=0;platEnter();return}
- if(++PSX.tries>=5){PSX.lock=Date.now()+30000;PSX.tries=0}
- err.textContent="Identifiant ou mot de passe incorrect"}
+
+function doAdminLoginLocal(id, p, err){
+  loadRegistry();
+  const a=REGISTRY.admin;
+  if(a && id===a.id && hash(p)===a.h){
+    PSX.tries=0;
+    platEnter();
+    return;
+  }
+  if(++PSX.tries>=5){PSX.lock=Date.now()+30000;PSX.tries=0}
+  err.textContent="Identifiant ou mot de passe incorrect";
+}
 function platEnter(){loadRegistry();PSX.tab="dash";PSX.ed=null;PSX.q="";PSX.st="";PSX.fo="";$("login").hidden=true;$("app").hidden=true;$("plat").hidden=false;platDraw()}
 function platLogout(){$("plat").hidden=true;$("login").hidden=false;showLoginPanel()}
 function platData(){loadRegistry();return REGISTRY.etabs.map(e=>{let d=null;try{d=JSON.parse(WGPStore.get(etabKey(e.id))||"null")}catch(x){}

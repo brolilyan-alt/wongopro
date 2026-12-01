@@ -2,15 +2,15 @@
    WonGoPro · backend Supabase pour WGPStore  (Étape A)
    À inclure dans index.html, JUSTE APRÈS la 1re balise <script> (WGPStore) :
      <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-     <script src="/wgp-supabase.js"></script>
+     <script src="wgp-supabase.js"></script>
    Les clés URL + « anon » sont PUBLIQUES par conception (la sécurité = RLS du SQL).
    N'y mettez JAMAIS la clé « service_role ».
    ===================================================================== */
 (function () {
   "use strict";
   var CFG = {
-    url:  "https://etfsolphxlrcrrplqgus.supabase.co",   // Supabase > Project Settings > API > Project URL
-    anon: "sb_publishable_ziA0DsR4tWCulhLgdAtYuw_bLhHRGZU"             // Supabase > Project Settings > API > anon public
+    url:  "https://etfsolphxlrcrrplqgus.supabase.co",
+    anon: "sb_publishable_ziA0DsR4tWCulhLgdAtYuw_bLhHRGZU"
   };
   if (!window.supabase || CFG.url.indexOf("VOTRE") >= 0) {
     console.warn("WonGoPro : Supabase non configuré → mode local (localStorage)");
