@@ -18,19 +18,17 @@
   }
 
   var sb = supabase.createClient(CFG.url, CFG.anon, { auth: { persistSession: true, autoRefreshToken: true } });
-  var DATA_PREFIX = "wgp_etab_";                 // wgp_etab_<id>  ↔  table etab_data
-  var REG_KEY     = "wgp_registry";              // reconstruit à la connexion (mémoire seulement)
-  var KV_RE       = /^(bacblanc|wongopro)\.|^wp\./; // ↔ table etab_kv
+  var DATA_PREFIX = "wgp_etab_";
+  var REG_KEY     = "wgp_registry";
+  var KV_RE       = /^(bacblanc|wongopro)\.|^wp\./;
   var cache = {}, ctx = null, pending = {}, timers = {};
+  var adminContact = {};
+  var adminTarifs  = {};
 
-  /* Le numéro (déjà normalisé : chiffres, indicatif 241) devient un « e-mail » technique.
-     Aucun e-mail n'est envoyé : c'est seulement l'identifiant de connexion Supabase Auth. */
   function phoneToEmail(tel) { return String(tel).replace(/\D/g, "") + "@tel.wongopro.app"; }
-
   function say(m) { try { toast(m); } catch (e) { alert(m); } }
   function managed(k) { return k.indexOf(DATA_PREFIX) === 0 || k === REG_KEY || KV_RE.test(k); }
 
-  /* ---------- écritures vers Supabase (en arrière-plan, regroupées) ---------- */
   function schedule(k, fn) { pending[k] = fn; clearTimeout(timers[k]); timers[k] = setTimeout(function () { run(k); }, 800); }
   function run(k) { var f = pending[k]; if (!f) return; delete pending[k]; clearTimeout(timers[k]); f(); }
   function flushAll() { Object.keys(pending).forEach(run); }
@@ -43,7 +41,7 @@
     if (!r.error) return;
     if (/LIMITE_ELEVES/.test(r.error.message || "")) {
       say("Offre non activée : 5 élèves maximum. Activez votre offre pour en inscrire davantage.");
-      try { await refreshData(); Store.load(); draw(); } catch (e) {}   // revient à l'état du serveur
+      try { await refreshData(); Store.load(); draw(); } catch (e) {}
     } else {
       console.error("sync etab_data", r.error);
       say("Synchronisation impossible (" + (r.error.message || "erreur") + "). Nouvel essai à la prochaine action.");
@@ -58,71 +56,94 @@
     if (!ctx || !ctx.etab) return;
     await sb.from("etab_kv").delete().eq("etab_id", ctx.etab.id).eq("key", k);
   }
-  var adminContact = {};
-  function syncContact(v) {
+
+  /* Synchronise contact + tarifs vers plateforme_config (admin uniquement) */
+  function syncPlatformConfig(v) {
     try {
-      var c = (JSON.parse(v).fin || {}).contact || {}, n = { depot: c.depot || "", appel: c.appel || "" };
-      if (n.depot === adminContact.depot && n.appel === adminContact.appel) return;
-      adminContact = n;
+      var fin = (JSON.parse(v).fin || {});
+      var c = fin.contact || {};
+      var t = fin.tarif || {};
+      var n = {
+        depot: c.depot || "",
+        appel: c.appel || "",
+        tarifs: t
+      };
+      var sameContact = (n.depot === adminContact.depot && n.appel === adminContact.appel);
+      var sameTarifs  = JSON.stringify(n.tarifs) === JSON.stringify(adminTarifs);
+      if (sameContact && sameTarifs) return;
+      adminContact = { depot: n.depot, appel: n.appel };
+      adminTarifs  = n.tarifs;
       sb.from("plateforme_config").update(n).eq("id", 1).then(function (r) {
-        if (r.error) say("Numéros non enregistrés : " + r.error.message);
+        if (r.error) say("Réglages non enregistrés : " + r.error.message);
+        else say("Tarifs et numéros enregistrés");
       });
     } catch (e) {}
   }
-  /* Administrateur : charge tous les lycées, leurs abonnements, paiements et données */
+
+  /* Administrateur : charge tous les lycées + tarifs + paiements */
   async function loadAdmin(p) {
     var q = await Promise.all([
       sb.from("etablissements").select("*").order("created_at"),
       sb.from("abonnements").select("*"),
       sb.from("etab_data").select("etab_id,data"),
-      sb.from("plateforme_config").select("depot,appel").eq("id", 1).maybeSingle(),
+      sb.from("plateforme_config").select("depot,appel,tarifs").eq("id", 1).maybeSingle(),
       sb.from("paiements").select("id, etab_id, date, montant, mode, ref, note").order("date", { ascending: false })
     ]);
     if (q[0].error) throw q[0].error;
     var ab = {}; (q[1].data || []).forEach(function (a) { ab[a.etab_id] = a; });
     var cf = q[3].data || {};
     adminContact = { depot: cf.depot || "", appel: cf.appel || "" };
-    var reg = { admin: { id: p.identifiant || "admin", nom: p.nom || "Administrateur" }, lastEtab: null, etabs: [],
-                fin: { abo: {}, rec: [], contact: { depot: adminContact.depot, appel: adminContact.appel } } };
+    adminTarifs  = cf.tarifs || {};
+    var reg = {
+      admin: { id: p.identifiant || "admin", nom: p.nom || "Administrateur" },
+      lastEtab: null,
+      etabs: [],
+      fin: {
+        abo: {},
+        rec: [],
+        tarif: adminTarifs,
+        contact: { depot: adminContact.depot, appel: adminContact.appel }
+      }
+    };
     cache = {};
     q[0].data.forEach(function (e) {
       var a = ab[e.id] || {};
-      reg.etabs.push({ id: e.id, nom: e.nom, province: e.province, ville: e.ville, actif: e.actif, demo: e.demo,
-                       serie: e.serie, formule: a.formule, createdAt: (e.created_at || "").slice(0, 10) });
+      reg.etabs.push({
+        id: e.id, nom: e.nom, province: e.province, ville: e.ville,
+        actif: e.actif, demo: e.demo, serie: e.serie, formule: a.formule,
+        createdAt: (e.created_at || "").slice(0, 10)
+      });
       reg.fin.abo[e.id] = { formule: a.formule, periode: a.periode, montant: a.montant, fin: a.fin || "" };
     });
-    /* Alimente REGISTRY.fin.rec depuis la table paiements (format attendu par finRec) */
     reg.fin.rec = (q[4].data || []).map(function (r) {
       return {
-        id: r.id,
-        date: r.date,
-        etab: r.etab_id,
+        id: r.id, date: r.date, etab: r.etab_id,
         montant: Number(r.montant) || 0,
-        mode: r.mode || "",
-        ref: r.ref || "",
-        note: r.note || ""
+        mode: r.mode || "", ref: r.ref || "", note: r.note || ""
       };
     });
-    (q[2].data || []).forEach(function (d) { cache[DATA_PREFIX + d.etab_id] = JSON.stringify(d.data || {}); });
+    (q[2].data || []).forEach(function (d) {
+      cache[DATA_PREFIX + d.etab_id] = JSON.stringify(d.data || {});
+    });
     cache[REG_KEY] = JSON.stringify(reg);
   }
+
   async function refreshData() {
     var d = await sb.from("etab_data").select("data").eq("etab_id", ctx.etab.id).single();
     if (d.data) cache[DATA_PREFIX + ctx.etab.id] = JSON.stringify(d.data.data || {});
   }
 
-  /* ---------- backend synchrone attendu par WGPStore ---------- */
   var backend = {
     get: function (k) {
       if (managed(k)) return Object.prototype.hasOwnProperty.call(cache, k) ? cache[k] : null;
-      return localStorage.getItem(k);                      // ex. thème : propre à l'appareil
+      return localStorage.getItem(k);
     },
     set: function (k, v) {
       if (!managed(k)) return localStorage.setItem(k, v);
       cache[k] = v;
       if (k.indexOf(DATA_PREFIX) === 0) schedule(k, function () { pushData(v); });
-      else if (KV_RE.test(k))           schedule(k, function () { pushKv(k, v); });
-      else if (k === REG_KEY && ctx && ctx.admin) syncContact(v);   /* seuls les numéros sont envoyés */
+      else if (KV_RE.test(k)) schedule(k, function () { pushKv(k, v); });
+      else if (k === REG_KEY && ctx && ctx.admin) syncPlatformConfig(v);
     },
     remove: function (k) {
       if (!managed(k)) return localStorage.removeItem(k);
@@ -131,18 +152,25 @@
     },
     keys: function () {
       var a = Object.keys(cache);
-      for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (!managed(k)) a.push(k); }
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (!managed(k)) a.push(k);
+      }
       return a;
     }
   };
 
-  /* ---------- session : charge le lycée de l'utilisateur connecté ---------- */
   async function loadSession() {
     var s = (await sb.auth.getSession()).data.session;
     if (!s) return null;
     var p = (await sb.from("profils").select("*").eq("user_id", s.user.id).maybeSingle()).data;
     if (!p) return null;
-    if (p.is_platform_admin && !p.etab_id) { await loadAdmin(p); ctx = { profil: p, admin: true }; WGPStore.setBackend(backend, "supabase"); return ctx; }
+    if (p.is_platform_admin && !p.etab_id) {
+      await loadAdmin(p);
+      ctx = { profil: p, admin: true };
+      WGPStore.setBackend(backend, "supabase");
+      return ctx;
+    }
 
     var id = p.etab_id;
     var res = await Promise.all([
@@ -159,10 +187,21 @@
     cache[DATA_PREFIX + id] = JSON.stringify((d && d.data) || {});
     kv.forEach(function (r) { cache[r.key] = r.value; });
 
-    var reg = { etabs: [{ id: id, nom: e.nom, province: e.province, ville: e.ville, actif: e.actif,
-                          demo: e.demo, serie: e.serie, formule: a.formule, createdAt: (e.created_at || "").slice(0, 10) }],
-                lastEtab: id,
-                fin: { abo: {}, contact: { depot: ((res[4].data || {}).depot) || "", appel: ((res[4].data || {}).appel) || "" } } };
+    var reg = {
+      etabs: [{
+        id: id, nom: e.nom, province: e.province, ville: e.ville, actif: e.actif,
+        demo: e.demo, serie: e.serie, formule: a.formule,
+        createdAt: (e.created_at || "").slice(0, 10)
+      }],
+      lastEtab: id,
+      fin: {
+        abo: {},
+        contact: {
+          depot: ((res[4].data || {}).depot) || "",
+          appel: ((res[4].data || {}).appel) || ""
+        }
+      }
+    };
     reg.fin.abo[id] = { formule: a.formule, periode: a.periode, montant: a.montant, fin: a.fin || "" };
     cache[REG_KEY] = JSON.stringify(reg);
 
@@ -171,16 +210,19 @@
     return ctx;
   }
 
-  /* ---------- API utilisée par l'écran de connexion / création ---------- */
   window.WGPSupabase = {
     sb: sb,
     ctx: function () { return ctx; },
-    enterAdmin: async function (profil) { await loadAdmin(profil); ctx = { profil: profil, admin: true }; WGPStore.setBackend(backend, "supabase"); },
+    enterAdmin: async function (profil) {
+      await loadAdmin(profil);
+      ctx = { profil: profil, admin: true };
+      WGPStore.setBackend(backend, "supabase");
+    },
     refreshAdmin: async function () {
       if (!ctx || !ctx.profil) throw new Error("Pas de session administrateur");
       await loadAdmin(ctx.profil);
     },
-    restore: loadSession,                                  // à appeler au démarrage (session déjà ouverte)
+    restore: loadSession,
     flush: flushAll,
 
     login: async function (tel, password) {
@@ -191,7 +233,7 @@
       return c;
     },
 
-    signup: async function (o) {   // o = {tel,password,nom,province,ville,formule,resp}
+    signup: async function (o) {
       var r = await sb.auth.signUp({ email: phoneToEmail(o.tel), password: o.password });
       if (r.error) throw new Error(/registered|already/i.test(r.error.message) ? "Ce numéro est déjà utilisé" : r.error.message);
       if (!r.data.session) throw new Error("Désactivez « Confirm email » dans Supabase > Authentication > Providers > Email");
@@ -204,9 +246,14 @@
       return { id: ctx.etab.id, serie: ctx.etab.serie };
     },
 
-    logout: async function () { flushAll(); await sb.auth.signOut(); cache = {}; ctx = null; location.reload(); },
+    logout: async function () {
+      flushAll();
+      await sb.auth.signOut();
+      cache = {};
+      ctx = null;
+      location.reload();
+    },
 
-    /* Actions réservées (boutons « Activer mon offre » côté admin, etc.) */
     activer: function (p) { return sb.rpc("activer_abonnement", p); },
     fixerGratuit: function (type, val) { return sb.rpc("fixer_gratuit", { p_type: type, p_val: val }); },
     suspendreExpires: function () { return sb.rpc("suspendre_expires"); }

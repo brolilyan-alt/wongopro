@@ -4542,7 +4542,6 @@ async function platToggle(id){
     toast("Erreur : "+(err.message||"impossible de modifier le statut"));
     return;
   }
-  /* fallback local */
   e.actif=nouveau;saveRegistry();toast(nouveau?"Espace réactivé":"Espace suspendu");platDraw();
 }
 function platReset(id){const e=findEtab(id);if(!e)return;const pw=prompt("Nouveau mot de passe pour la direction de « "+e.nom+" » (4 caractères minimum) :");
@@ -5891,7 +5890,6 @@ window.finPaySave=async()=>{
   if(!(mt>=0)||!(du>=1&&du<=60)||!/^\d{4}-\d{2}-\d{2}$/.test(dt)){toast("Vérifiez le montant, la durée et la date");return}
   if(mt===0&&md!=="Offert / gratuit"){toast("Montant à 0 : choisissez le mode « Offert / gratuit »");return}
 
-  /* Conversion période → nombre de mois (pour le RPC) */
   const moisMap={mensuel:1,semestriel:6,annuel:12};
   const p_mois = moisMap[per] || du || 1;
 
@@ -5910,8 +5908,8 @@ window.finPaySave=async()=>{
       if(error) throw error;
       await WGPSupabase.refreshAdmin();
       loadRegistry();
-      const nouvelleFin = (data && (data.fin || data)) || "";
-      toast("Paiement enregistré · valable jusqu'au "+pxD(nouvelleFin || (F().abo[id]&&F().abo[id].fin) || ""));
+      const nouvelleFin = (data && (typeof data === "string" ? data : data.fin)) || (F().abo[id]&&F().abo[id].fin) || "";
+      toast("Paiement enregistré · valable jusqu'au "+pxD(nouvelleFin));
       PSX.fa=null;
       platDraw();
       return;
@@ -5922,7 +5920,6 @@ window.finPaySave=async()=>{
     return;
   }
 
-  /* fallback local (hors Supabase) */
   const base=ab.fin&&ab.fin>=today()?ab.fin:today(),fin=addM(base,du);
   f.rec.unshift({id:uid(),date:dt,etab:id,montant:mt,mode:md,ref:clean($("fi_rf").value),note:"Abonnement "+((WGP_FORMULES[formule]||{}).nom||formule)+" · "+per+" · "+du+" mois"});
   f.abo[id]={periode:per,montant:mt||ab.montant||0,fin,formule};
@@ -5949,7 +5946,6 @@ window.finSuspExp=async()=>{
     toast("Erreur : "+(err.message||"suspension impossible"));
     return;
   }
-  /* fallback local */
   loadRegistry();const f=F(),t=today();let n=0;
   REGISTRY.etabs.forEach(e=>{const a=f.abo[e.id];if(e.actif!==false&&!e.demo&&a&&a.fin&&a.fin<t){e.actif=false;n++}});
   saveRegistry();toast(n+" espace(s) suspendu(s)");platDraw();
