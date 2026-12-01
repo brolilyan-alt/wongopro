@@ -58,7 +58,7 @@
     if (!ctx || !ctx.etab) return;
     await sb.from("etab_kv").delete().eq("etab_id", ctx.etab.id).eq("key", k);
   }
-  var adminContact = {};
+ gross var adminContact = {};
   function syncContact(v) {
     try {
       var c = (JSON.parse(v).fin || {}).contact || {}, n = { depot: c.depot || "", appel: c.appel || "" };
@@ -69,26 +69,39 @@
       });
     } catch (e) {}
   }
-  /* Administrateur : charge tous les lycées, leurs abonnements et leurs données (statistiques) */
+  /* Administrateur : charge tous les lycées, leurs abonnements, paiements et données */
   async function loadAdmin(p) {
     var q = await Promise.all([
       sb.from("etablissements").select("*").order("created_at"),
       sb.from("abonnements").select("*"),
       sb.from("etab_data").select("etab_id,data"),
-      sb.from("plateforme_config").select("depot,appel").eq("id", 1).maybeSingle()
+      sb.from("plateforme_config").select("depot,appel").eq("id", 1).maybeSingle(),
+      sb.from("paiements").select("id, etab_id, date, montant, mode, ref, note").order("date", { ascending: false })
     ]);
     if (q[0].error) throw q[0].error;
     var ab = {}; (q[1].data || []).forEach(function (a) { ab[a.etab_id] = a; });
     var cf = q[3].data || {};
     adminContact = { depot: cf.depot || "", appel: cf.appel || "" };
     var reg = { admin: { id: p.identifiant || "admin", nom: p.nom || "Administrateur" }, lastEtab: null, etabs: [],
-                fin: { abo: {}, contact: { depot: adminContact.depot, appel: adminContact.appel } } };
+                fin: { abo: {}, rec: [], contact: { depot: adminContact.depot, appel: adminContact.appel } } };
     cache = {};
     q[0].data.forEach(function (e) {
       var a = ab[e.id] || {};
       reg.etabs.push({ id: e.id, nom: e.nom, province: e.province, ville: e.ville, actif: e.actif, demo: e.demo,
                        serie: e.serie, formule: a.formule, createdAt: (e.created_at || "").slice(0, 10) });
       reg.fin.abo[e.id] = { formule: a.formule, periode: a.periode, montant: a.montant, fin: a.fin || "" };
+    });
+    /* Alimente REGISTRY.fin.rec depuis la table paiements (format attendu par finRec) */
+    reg.fin.rec = (q[4].data || []).map(function (r) {
+      return {
+        id: r.id,
+        date: r.date,
+        etab: r.etab_id,
+        montant: Number(r.montant) || 0,
+        mode: r.mode || "",
+        ref: r.ref || "",
+        note: r.note || ""
+      };
     });
     (q[2].data || []).forEach(function (d) { cache[DATA_PREFIX + d.etab_id] = JSON.stringify(d.data || {}); });
     cache[REG_KEY] = JSON.stringify(reg);
@@ -163,6 +176,10 @@
     sb: sb,
     ctx: function () { return ctx; },
     enterAdmin: async function (profil) { await loadAdmin(profil); ctx = { profil: profil, admin: true }; WGPStore.setBackend(backend, "supabase"); },
+    refreshAdmin: async function () {
+      if (!ctx || !ctx.profil) throw new Error("Pas de session administrateur");
+      await loadAdmin(ctx.profil);
+    },
     restore: loadSession,                                  // à appeler au démarrage (session déjà ouverte)
     flush: flushAll,
 
