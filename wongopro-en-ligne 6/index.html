@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="fr"><head>
+<script src="js/storage.js?v=1.0.0"></script>
+<script src="js/version.js?v=1.0.0"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d2250">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=Source+Serif+4:ital,wght@0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<title>WonGoPro – Gestion d'établissement scolaire</title>
+<link rel="stylesheet" href="css/base.css?v=1.0.0">
+<link rel="stylesheet" href="css/theme.css?v=1.0.0">
+
+
+
+<script src="js/theme-boot.js?v=1.0.0"></script>
+<link rel="stylesheet" href="css/ux-bulletins.css?v=1.0.0">
+
+
+
+
+<link rel="stylesheet" href="css/connexion.css?v=1.0.0">
+
+</head><body>
+<div id="login">
+<div class="lg-side"><div><div class="brand"><img data-wl class="lg-logo" alt="WonGoPro - L'innovation au service de l'éducation"></div>
+<h1>Gestion d'établissement scolaire</h1><p>Une solution innovante conçue par des enseignants, pour l’école gabonaise : un seul espace pour la direction, les enseignants et les parents.</p>
+<ul class="lg-list"><li>Notes, bulletins et conseils de classe</li><li>Assiduité, discipline et emplois du temps</li><li>Organisation des examens blancs (BAC et BEPC)</li><li>Finances de l’établissement : frais de scolarité, reçus et pointage des vacations</li><li>Documents officiels : carte scolaire, certificat, attestation de scolarité, billets d’entrée et de sortie, etc., tous vérifiables par QR code</li></ul>
+</div>
+<div class="lg-rep"><b>République gabonaise</b><br>Ministère de l'Éducation Nationale et de l'Instruction Civique</div></div>
+<div class="lg-main"><div class="lg-topnav" role="navigation" aria-label="Informations"><a href="#" onclick="wiOpen('faq');return false;">FAQ</a><a href="#" onclick="wiOpen('apropos');return false;">À propos</a><a href="#" onclick="wiOpen('team');return false;">Notre équipe</a></div>
+<div class="lg-box">
+
+<div id="lg-panel-login">
+<h2>Connexion</h2>
+<p class="sub" id="lg-sub">Saisissez les identifiants de votre espace.</p>
+<label class="fld"><span>Identifiant</span><input id="lu" placeholder="Votre identifiant" autocomplete="username"></label>
+<label class="fld"><span>Mot de passe</span><input id="lp" type="password" placeholder="Mot de passe ou code parent" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()"></label>
+<button class="btn" onclick="doLogin()">Se connecter</button>
+<div id="perr" class="bad" role="alert"></div>
+<details class="card" id="lg-demo"><summary>Comptes de démonstration</summary><div class="mu" style="margin-top:8px">Mot de passe de tous les comptes : <b>1234</b><br>Direction : <b>proviseur</b> · Censeur : <b>censeur</b> · Conseiller pédagogique : <b>cp</b> · Conseiller d'orientation : <b>co</b> · Surveillant général : <b>sg</b> · Secrétaire général : <b>secretaire</b> · Enseignants : <b>t01</b> … <b>t15</b><br>Parent : matricule (ex. <b>WGP-001</b>) + code parent</div></details>
+<p class="mu lg-note" id="lg-first-link" style="margin-top:22px;text-align:center">
+  <a href="#" onclick="showCreateEtab();return false;" style="color:inherit;opacity:.55;text-decoration:none;border-bottom:1px dotted currentColor;font-size:12.5px">Premier accès ? Activer mon espace</a>
+</p>
+</div>
+
+<div id="lg-panel-create" hidden>
+<!-- Étape 1 : choix de la formule -->
+<div id="ce-step-formule">
+<h2>Choisissez votre formule</h2>
+<p class="sub">Comparez les offres ci-dessous, puis sélectionnez celle qui correspond à votre établissement. L'inscription se poursuit ensuite dans cette formule.</p>
+
+<img data-wl class="ce-toplogo" alt="WonGoPro">
+<div id="ce_formule_pick" class="ce-grid">
+
+  <div class="ce-plan ce-basic" data-formule="basic" role="button" tabindex="0" onclick="cePickFormule('basic')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();cePickFormule('basic')}">
+    <div class="cp-head">
+      <div class="cp-top"><span class="cp-offer">OFFRE 1</span><span class="cp-chip">EMPLOIS DU TEMPS</span></div>
+      <div class="cp-name">BASIC</div>
+      <div id="ce_price_basic" class="cp-price ce-price"></div>
+    </div>
+    <div class="cp-body">
+      <p class="cp-desc">Destinée aux établissements qui souhaitent <b>uniquement gérer leurs emplois du temps</b>.</p>
+      <div class="cp-sec">FONCTIONNALITÉS INCLUSES</div>
+      <ul class="cp-list">
+        <li>Création des emplois du temps</li>
+        <li>Configuration des classes et des séries</li>
+        <li>Affectation des enseignants</li>
+        <li>Répartition des matières et volumes horaires</li>
+        <li>Gestion des contraintes horaires</li>
+        <li>Génération automatique des emplois du temps</li>
+        <li>Consultation et impression des emplois du temps</li>
+      </ul>
+      <div class="cp-no"><b>Non inclus :</b> notes, bulletins, examens blancs, finances, vie scolaire, documents officiels.</div>
+      <div class="cp-act"><span class="cp-btn">Choisir BASIC →</span></div>
+    </div>
+  </div>
+
+  <div class="ce-plan ce-moyen" data-formule="moyen" role="button" tabindex="0" onclick="cePickFormule('moyen')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();cePickFormule('moyen')}">
+    <div class="cp-head">
+      <div class="cp-top"><span class="cp-offer">OFFRE 2</span><span class="cp-chip">EDT + EXAMENS BLANCS</span></div>
+      <div class="cp-name">MOYEN</div>
+      <div id="ce_price_moyen" class="cp-price ce-price"></div>
+    </div>
+    <div class="cp-body">
+      <p class="cp-desc">Toutes les fonctionnalités <b>BASIC</b>, plus l'<b>organisation complète des examens blancs</b>.</p>
+      <div class="cp-sec">INCLUS (en plus de BASIC)</div>
+      <ul class="cp-list">
+        <li>Création des examens blancs</li>
+        <li>Définition des périodes d'examen</li>
+        <li>Organisation des épreuves</li>
+        <li>Répartition des candidats</li>
+        <li>Affectation des salles</li>
+        <li>Désignation des surveillants</li>
+        <li>Élaboration des calendriers d'examen</li>
+        <li>Impression des listes et documents d'examen</li>
+      </ul>
+      <div class="cp-no"><b>Non inclus :</b> saisie des notes, bulletins, finances, discipline, absences, cartes scolaires.</div>
+      <div class="cp-act"><span class="cp-btn">Choisir MOYEN →</span></div>
+    </div>
+  </div>
+
+  <div class="ce-plan ce-premium" data-formule="premium" role="button" tabindex="0" onclick="cePickFormule('premium')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();cePickFormule('premium')}">
+    <div class="cp-head">
+      <div class="cp-top"><span class="cp-offer">OFFRE 3 · <em>RECOMMANDÉE</em></span></div>
+      <div class="cp-name">PREMIUM</div>
+      <div id="ce_price_premium" class="cp-price ce-price"></div>
+    </div>
+    <div class="cp-body">
+      <p class="cp-desc">Accès à <b>l'ensemble des fonctionnalités</b> de WonGoPro pour piloter tout l'établissement.</p>
+      <div class="cp-sec">MODULES INCLUS</div>
+      <ul class="cp-list cp-mod">
+        <li><b>Organisation</b> — emplois du temps, classes, examens blancs</li>
+        <li><b>Pédagogie</b> — notes, moyennes, coefficients, classements, bulletins, conseils de classe</li>
+        <li><b>Administration élèves</b> — inscriptions, dossiers, cartes scolaires, certificats, billets</li>
+        <li><b>Vie scolaire</b> — absences, retards, appels, discipline, sanctions</li>
+        <li><b>Finances</b> — frais, paiements, impayés, recettes, dépenses, tableaux de bord</li>
+        <li><b>Personnel</b> — enseignants, heures, vacations, états récapitulatifs</li>
+        <li><b>Espaces utilisateurs</b> — direction, censeur, secrétariat, comptable, surveillant, enseignant, parent, élève</li>
+      </ul>
+      <div class="cp-all"><b>Tout inclus</b> — aucune fonctionnalité verrouillée par la formule (des modules peuvent encore être désactivés manuellement par l'administrateur).</div>
+      <div class="cp-act"><span class="cp-btn">Choisir PREMIUM →</span></div>
+    </div>
+  </div>
+
+</div>
+
+<p class="mu" style="font-size:12.5px;margin:0 0 8px;max-width:560px">Les tarifs et la période d'abonnement sont confirmés par l'administrateur de la plateforme. Cliquez sur une formule pour continuer l'inscription.</p>
+<p class="mu lg-note" style="margin-top:14px;text-align:center">
+  <a href="#" onclick="showLoginPanel();return false;" style="color:inherit;opacity:.55;text-decoration:none;border-bottom:1px dotted currentColor;font-size:12.5px">← Retour à la connexion</a>
+</p>
+</div>
+
+<!-- Étape 2 : inscription (après choix de formule) — formulaire identique à l'original -->
+<div id="ce-step-form" hidden>
+<h2>Activer mon espace</h2>
+<p class="sub">Renseignez les informations de votre établissement. Vous serez le compte Direction.</p>
+<p class="mu" style="margin:-8px 0 14px;font-size:12.5px">Formule choisie : <b id="ce_formule_badge">PREMIUM</b> · <a href="#" onclick="ceBackFormule();return false;" style="color:inherit;border-bottom:1px dotted currentColor">changer</a></p>
+<label class="fld"><span>Nom de l'établissement</span><input id="ce_nom" placeholder="Ex. Lycée National de Libreville" autocomplete="organization"></label>
+<label class="fld"><span>Province</span><select id="ce_prov" onchange="onProvChange()"><option value="">— Choisir la province —</option></select></label>
+<label class="fld"><span>Ville</span><select id="ce_ville" onchange="onVilleChange()" disabled><option value="">— Choisir d'abord la province —</option></select></label>
+<label class="fld" id="ce_autre_box" hidden><span>Nom de la ville</span><input id="ce_ville_autre" placeholder="Saisissez le nom de la ville"></label>
+<label class="fld"><span>Votre nom (responsable)</span><input id="ce_resp" placeholder="Ex. M. Mba Jean"></label>
+<label class="fld"><span>Identifiant administrateur</span><input id="ce_login" placeholder="Ex. direction" autocomplete="username"></label>
+<label class="fld"><span>Mot de passe</span><input id="ce_pass" type="password" placeholder="Choisissez un mot de passe" autocomplete="new-password"></label>
+<label class="fld"><span>Confirmer le mot de passe</span><input id="ce_pass2" type="password" placeholder="Retapez le mot de passe" autocomplete="new-password" onkeydown="if(event.key==='Enter')doCreateEtab()"></label>
+<input type="hidden" id="ce_formule" value="premium">
+<button class="btn" onclick="doCreateEtab()">Créer mon espace</button>
+<div id="cerr" class="bad" role="alert" style="min-height:20px;margin-top:12px;font-size:13.5px"></div>
+<p class="mu lg-note" style="margin-top:18px;text-align:center">
+  <a href="#" onclick="showLoginPanel();return false;" style="color:inherit;opacity:.55;text-decoration:none;border-bottom:1px dotted currentColor;font-size:12.5px">← Retour à la connexion</a>
+</p>
+</div>
+</div>
+
+<div id="lg-panel-admin" hidden>
+<h2>Administrateur de la plateforme</h2>
+<div id="ad-create" hidden>
+<p class="sub">Premier accès : créez le compte qui gérera tous les établissements de la plateforme. Un seul compte administrateur est possible.</p>
+<label class="fld"><span>Votre nom</span><input id="ad_nom" placeholder="Ex. Administrateur WonGoPro"></label>
+<label class="fld"><span>Identifiant</span><input id="ad_cid" placeholder="Ex. admin" autocomplete="username"></label>
+<label class="fld"><span>Mot de passe (6 caractères minimum)</span><input id="ad_cp1" type="password" autocomplete="new-password"></label>
+<label class="fld"><span>Confirmer le mot de passe</span><input id="ad_cp2" type="password" autocomplete="new-password" onkeydown="if(event.key==='Enter')doAdminCreate()"></label>
+<button class="btn" onclick="doAdminCreate()">Créer le compte administrateur</button>
+</div>
+<div id="ad-login" hidden>
+<p class="sub">Accès réservé à l'administrateur de la plateforme.</p>
+<label class="fld"><span>Identifiant</span><input id="ad_lid" autocomplete="username"></label>
+<label class="fld"><span>Mot de passe</span><input id="ad_lp" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')doAdminLogin()"></label>
+<button class="btn" onclick="doAdminLogin()">Se connecter</button>
+</div>
+<div id="aderr" class="bad" role="alert" style="min-height:20px;margin-top:12px;font-size:13.5px"></div>
+<p class="mu lg-note" style="margin-top:18px;text-align:center">
+  <a href="#" onclick="showLoginPanel();return false;" style="color:inherit;opacity:.55;text-decoration:none;border-bottom:1px dotted currentColor;font-size:12.5px">← Retour à la connexion</a>
+</p>
+</div>
+
+</div>
+<div class="lg-copy"><span>© 2026 WongoPro. Tous droits réservés.</span><a href="#" onclick="showAdminPanel();return false;">Administrateur de la plateforme</a></div></div>
+</div>
+<div id="app" hidden><nav id="nav"></nav><main id="main"></main></div>
+<div id="plat" hidden></div>
+<div id="wgpinfo" hidden></div>
+<div id="toast"></div>
+
+<script src="js/app-core.js?v=1.0.0"></script><script src="js/roles-modules.js?v=1.0.0"></script>
+<script src="js/plateforme-stockage.js?v=1.0.0"></script>
+<script src="js/optimisation-images.js?v=1.0.0"></script>
+<script src="js/plateforme-finances.js?v=1.0.0"></script>
+
+<script src="js/verrous-activation.js?v=1.0.0"></script>
+</body></html>
