@@ -4056,4 +4056,17 @@ ptgSave=(f=>function(tid,date,cl,mat,hv,obs,max){
  const h=ptH(hv),Q=TQ[tid]||NORM_H;
  if(!isNaN(h)&&h>0&&ptWeekH(tid,date)+h>Q){const m=tname(tid)+" dépasserait ses heures accordées ("+Q+" h par semaine ; déjà "+ptHs(ptWeekH(tid,date))+" pointées)";
   if(role==="direction"){if(!confirm(m+". Autoriser quand même ?"))return false}else{toast("Pointage refusé : "+m+". Seul le proviseur peut l'autoriser.");return false}}
- return f.apply(this,arguments)})(ptgSave);
+ return f.apply(this,arguments)})(ptgSave);/* ===== Chargement automatique de Supabase ===== */
+(function () {
+  var s = document.createElement("script");
+  s.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js";
+  s.onload = function () {
+    var w = document.createElement("script");
+    w.src = "/wgp-supabase.js";
+    document.head.appendChild(w);
+  };
+  s.onerror = function () {
+    console.error("Impossible de charger Supabase");
+  };
+  document.head.appendChild(s);
+})();
