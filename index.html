@@ -30,6 +30,8 @@
 })();
 
 </script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="wgp-supabase.js"></script>
 <script>
 /* Version de l'application : modifiée par tools/bump_version.py */
 window.WGP_VERSION="1.0.0";
@@ -951,11 +953,11 @@ main.enter>*:nth-child(2){animation-delay:.04s}main.enter>*:nth-child(3){animati
 <div id="lg-panel-login">
 <h2>Connexion</h2>
 <p class="sub" id="lg-sub">Saisissez les identifiants de votre espace.</p>
-<label class="fld"><span>Identifiant</span><input id="lu" placeholder="Votre identifiant" autocomplete="username"></label>
+<label class="fld"><span>Téléphone ou identifiant</span><input id="lu" placeholder="Ex. 07 12 34 56" autocomplete="username"></label>
 <label class="fld"><span>Mot de passe</span><input id="lp" type="password" placeholder="Mot de passe ou code parent" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()"></label>
 <button class="btn" onclick="doLogin()">Se connecter</button>
 <div id="perr" class="bad" role="alert"></div>
-<details class="card" id="lg-demo"><summary>Comptes de démonstration</summary><div class="mu" style="margin-top:8px">Mot de passe de tous les comptes : <b>1234</b><br>Direction : <b>proviseur</b> · Censeur : <b>censeur</b> · Conseiller pédagogique : <b>cp</b> · Conseiller d'orientation : <b>co</b> · Surveillant général : <b>sg</b> · Secrétaire général : <b>secretaire</b> · Enseignants : <b>t01</b> … <b>t15</b><br>Parent : matricule (ex. <b>WGP-001</b>) + code parent</div></details>
+
 <p class="mu lg-note" id="lg-first-link" style="margin-top:22px;text-align:center">
   <a href="#" onclick="showCreateEtab();return false;" style="color:inherit;opacity:.55;text-decoration:none;border-bottom:1px dotted currentColor;font-size:12.5px">Premier accès ? Activer mon espace</a>
 </p>
@@ -1058,7 +1060,7 @@ main.enter>*:nth-child(2){animation-delay:.04s}main.enter>*:nth-child(3){animati
 <label class="fld"><span>Ville</span><select id="ce_ville" onchange="onVilleChange()" disabled><option value="">— Choisir d'abord la province —</option></select></label>
 <label class="fld" id="ce_autre_box" hidden><span>Nom de la ville</span><input id="ce_ville_autre" placeholder="Saisissez le nom de la ville"></label>
 <label class="fld"><span>Votre nom (responsable)</span><input id="ce_resp" placeholder="Ex. M. Mba Jean"></label>
-<label class="fld"><span>Identifiant administrateur</span><input id="ce_login" placeholder="Ex. direction" autocomplete="username"></label>
+<label class="fld"><span>Numéro de téléphone (sert à vous connecter)</span><input id="ce_login" type="tel" placeholder="Ex. 07 12 34 56" autocomplete="tel"></label>
 <label class="fld"><span>Mot de passe</span><input id="ce_pass" type="password" placeholder="Choisissez un mot de passe" autocomplete="new-password"></label>
 <label class="fld"><span>Confirmer le mot de passe</span><input id="ce_pass2" type="password" placeholder="Retapez le mot de passe" autocomplete="new-password" onkeydown="if(event.key==='Enter')doCreateEtab()"></label>
 <input type="hidden" id="ce_formule" value="premium">
@@ -1193,7 +1195,7 @@ function orient(s){const g=k=>{const l=SUB.filter(x=>x[2]===k);let n=0,d=0;l.for
 function trend(s){const a=avgT(s,1),c=avgT(s,3);return c>a+.5?["En progression","good","▲"]:c<a-.5?["En baisse","bad","▼"]:["Stable","","■"]}
 function spark(v,w=300,h=90){v=v.filter(x=>x!=null&&!isNaN(x));if(!v.length)return"<span class='mu'>Pas encore de notes</span>";const p=v.map((y,i)=>[20+i*((w-40)/Math.max(1,v.length-1)),h-10-(y/20)*(h-25)]);return`<svg viewBox="0 0 ${w} ${h}" width="100%" style="max-width:${w}px"><polyline fill="none" stroke="#d4af37" stroke-width="3" points="${p.map(a=>a.join(",")).join(" ")}"/>${p.map((a,i)=>`<circle cx="${a[0]}" cy="${a[1]}" r="4" fill="#d4af37"/><text x="${a[0]}" y="${a[1]-8}" font-size="11" text-anchor="middle" fill="currentColor">${f(v[i])}</text>`).join("")}</svg>`}
 function login(){$("login").hidden=true;$("app").hidden=false;view=tilesOn()?"home":MENU[role][0][0];sel.g="";draw()}
-function logout(){try{log("Déconnexion","")}catch(e){}role="";me=null;$("app").hidden=true;$("login").hidden=false;showLoginPanel();const pe=$("perr");if(pe)pe.textContent="";const lp=$("lp");if(lp)lp.value="";const lu=$("lu");if(lu)lu.value=""}
+function logout(){try{log("Déconnexion","")}catch(e){}if(window.WGPSupabase&&WGPSupabase.ctx()){WGPSupabase.logout();return}role="";me=null;$("app").hidden=true;$("login").hidden=false;showLoginPanel();const pe=$("perr");if(pe)pe.textContent="";const lp=$("lp");if(lp)lp.value="";const lu=$("lu");if(lu)lu.value=""}
 function nav(v){
   try{
     if(v && typeof wgpModAllowedByFormule==="function" && currentEtabId && !wgpModAllowedByFormule(v, currentEtabId)){
@@ -1683,7 +1685,7 @@ function onProvChange(){const p=($("ce_prov")||{}).value||"",v=$("ce_ville");if(
   v.disabled=!p;onVilleChange()}
 function onVilleChange(){const b=$("ce_autre_box"),v=($("ce_ville")||{}).value;if(b)b.hidden=v!=="__autre"}
 
-function doCreateEtab(){
+function doCreateEtabLocal(){
   const nom=clean(($("ce_nom")||{}).value),province=($("ce_prov")||{}).value||"",vs=($("ce_ville")||{}).value||"",ville=vs==="__autre"?clean(($("ce_ville_autre")||{}).value):clean(vs),resp=clean(($("ce_resp")||{}).value);
   const lgn=(($("ce_login")||{}).value||"").trim().toLowerCase(),p1=($("ce_pass")||{}).value||"",p2=($("ce_pass2")||{}).value||"";
   const err=$("cerr");
@@ -1756,7 +1758,7 @@ function tryAuthInEtab(id,u,p){
   if(st)return{kind:"parent",st};
   return null;
 }
-function doLogin(){
+function doLoginLocal(){
   const u=(($("lu")||{}).value||"").trim().toLowerCase(),p=(($("lp")||{}).value)||"";
   if(Date.now()<lock){$("perr").textContent="Trop d'essais : patientez 30 s";return}
   if(!u||!p){$("perr").textContent="Saisissez identifiant et mot de passe";return}
@@ -4643,28 +4645,6 @@ function wiReset(){if(!confirm("Rétablir les textes par défaut ?"))return;load
   for(const id of tryIds){
     try{if(loadEtab(id)){ready=true;REGISTRY.lastEtab=id;saveRegistry();break}}catch(e){console.warn("loadEtab",id,e)}
   }
-  if(!ready){
-    /* Créer / réparer l'espace de démonstration */
-    const id="demo-wongopro";
-    if(!REGISTRY.etabs.some(e=>e.id===id)){
-      REGISTRY.etabs.push({id,nom:"Lycée WonGoPro",ville:"Libreville",actif:true,createdAt:new Date().toISOString().slice(0,10),demo:true});
-    }
-    REGISTRY.lastEtab=id;saveRegistry();
-    currentEtabId=id;
-    try{
-      ST.forEach((s,i)=>{if(!s.code)s.code=String(1000+Math.floor(R()*9000));if(!s.pieces)s.pieces=[true,true,i%4!==0,i%5!==0]});
-      if(!USERS.length)seedUsers();
-      try{autoDiv()}catch(e){}
-      try{repartir()}catch(e){}
-      try{ST.forEach(demoArc)}catch(e){}
-      try{demoEv()}catch(e){}
-      try{autoEDT()}catch(e){}
-      try{zeroAll(true)}catch(e){}
-      ETAB.nom=ETAB.nom||"Lycée WonGoPro";ETAB.ville=ETAB.ville||"Libreville";
-      Store.save();
-      ready=true;
-    }catch(e){console.error("demo init",e)}
-  }
   if(ready){
     try{monoNotes()}catch(e){}
     try{evNorm()}catch(e){}
@@ -4680,6 +4660,74 @@ function wiReset(){if(!confirm("Rétablir les textes par défaut ?"))return;load
     try{if(CL.some(c=>!(c in ROOM)))assignRooms()}catch(e){}
   }
   try{showLoginPanel()}catch(e){}
+})();
+
+/* ===== WonGoPro · connexion par numéro de téléphone (Supabase) ===== */
+function wgpNormTel(t){let d=String(t||"").replace(/\D/g,"").replace(/^00/,"");if(d&&!/^241/.test(d)&&d.length<=9)d="241"+d;return d}
+function wgpIsPhone(t){const x=String(t||"").trim();return /^[+\d\s().-]+$/.test(x)&&x.replace(/\D/g,"").length>=7}
+function wgpPostLoad(){
+  [monoNotes,evNorm,purgeEv,ensureCO,ensureFond,migSes,migEsp,ensureTchUsers,edtNorm,syncPL].forEach(f=>{try{f()}catch(e){}});
+  try{ETAB.cens1=ETAB.cens1||"";ETAB.cens2=ETAB.cens2||"";ETAB.mail=ETAB.mail||""}catch(e){}
+  try{if(CL.some(c=>!(c in ROOM)))assignRooms()}catch(e){}
+}
+function wgpEnterCloud(c){
+  const pe=$("perr");
+  if(c.admin){if(pe)pe.textContent="Compte administrateur reconnu. L'écran plateforme sera relié à Supabase à l'étape suivante.";return}
+  try{loadRegistry()}catch(e){}
+  if(!loadEtab(c.etab.id)){if(pe)pe.textContent="Espace vide ou illisible. Contactez l'administrateur.";return}
+  wgpPostLoad();
+  const us=USERS.find(x=>x.role==="direction"&&x.id===c.profil.identifiant)||USERS.find(x=>x.role==="direction");
+  if(!us){if(pe)pe.textContent="Compte direction introuvable dans l'espace";return}
+  role=us.role;me=us;REGISTRY.lastEtab=c.etab.id;
+  try{log("Connexion","")}catch(e){}
+  login();
+}
+async function doLogin(){
+  const u0=(($("lu")||{}).value||"").trim(),p=(($("lp")||{}).value)||"",pe=$("perr");
+  if(!window.WGPSupabase)return doLoginLocal();
+  if(Date.now()<lock){pe.textContent="Trop d'essais : patientez 30 s";return}
+  if(!u0||!p){pe.textContent="Saisissez téléphone et mot de passe";return}
+  if(!wgpIsPhone(u0)){pe.textContent="Entrez le numéro de téléphone de la direction. Les comptes du personnel et des parents arrivent bientôt.";return}
+  pe.textContent="Connexion…";
+  try{const c=await WGPSupabase.login(wgpNormTel(u0),p);tries=0;pe.textContent="";wgpEnterCloud(c)}
+  catch(e){if(++tries>=5){lock=Date.now()+30000;tries=0}pe.textContent=(e&&e.message)||"Téléphone ou mot de passe incorrect"}
+}
+async function doCreateEtab(){
+  const g=id=>(($(id)||{}).value||""),err=$("cerr");
+  const nom=clean(g("ce_nom")),province=g("ce_prov"),vs=g("ce_ville"),ville=vs==="__autre"?clean(g("ce_ville_autre")):clean(vs),resp=clean(g("ce_resp"));
+  const tel=wgpNormTel(g("ce_login")),p1=g("ce_pass"),p2=g("ce_pass2");
+  if(!nom){err.textContent="Indiquez le nom de l'établissement";return}
+  if(!province){err.textContent="Choisissez la province";return}
+  if(!ville){err.textContent=vs==="__autre"?"Saisissez le nom de la ville":"Choisissez la ville";return}
+  if(tel.length<9||tel.length>15){err.textContent="Numéro de téléphone invalide";return}
+  if(p1.length<6){err.textContent="Mot de passe : au moins 6 caractères";return}
+  if(p1!==p2){err.textContent="Les mots de passe ne correspondent pas";return}
+  if(!window.WGPSupabase){$("ce_login").value=tel;return doCreateEtabLocal()}
+  err.textContent="Création de l'espace…";
+  let r;
+  try{r=await WGPSupabase.signup({tel,password:p1,nom,province,ville,formule:(g("ce_formule")||"premium").toLowerCase(),resp})}
+  catch(e){err.textContent=(e&&e.message)||"Création impossible";return}
+  err.textContent="";
+  try{loadRegistry()}catch(e){}
+  currentEtabId=r.id;
+  resetBusinessData();
+  ETAB.nom=nom;ETAB.province=province;ETAB.ville=ville||"";ETAB.chef=resp||"Le Proviseur";
+  USERS.length=0;USERS.push({id:tel,role:"direction",nom:resp||"Direction",h:hash(p1)});
+  try{ensureFond()}catch(e){}
+  try{ensureCO()}catch(e){}
+  try{autoDiv()}catch(e){}
+  try{rebuild()}catch(e){}
+  Store.save();WGPSupabase.flush();
+  role="direction";me=USERS[0];
+  try{log("Création d'établissement",nom)}catch(e){}
+  try{toast("Espace créé — bienvenue. N° de série : "+(r.serie||""))}catch(e){}
+  try{if(typeof rolesApply==="function")rolesApply()}catch(e){}
+  try{login()}catch(e){console.error(e);err.textContent="Espace créé mais affichage impossible : "+(e&&e.message||e)}
+}
+/* Reprise automatique de la session Supabase au chargement de la page */
+(async function(){
+  if(!window.WGPSupabase)return;
+  try{const c=await WGPSupabase.restore();if(c&&!c.admin)wgpEnterCloud(c)}catch(e){console.warn("restore",e)}
 })();
 
 /* ===== Finances Secrétariat + reçus de paiement ===== */
