@@ -168,8 +168,14 @@
 
     login: async function (tel, password) {
       var r = await sb.auth.signInWithPassword({ email: phoneToEmail(tel), password: password });
-      if (r.error) throw new Error("Téléphone ou mot de passe incorrect");
-      var c = await loadSession();
+      if (r.error) {
+        console.error("WonGoPro signIn :", r.status, r.error.message, r.error);
+        throw new Error(/invalid login|invalid_credentials/i.test(r.error.message || "")
+          ? "Téléphone ou mot de passe incorrect"
+          : "Connexion impossible : " + (r.error.message || "erreur"));
+      }
+      var c;
+      try { c = await loadSession(); } catch (e) { console.error("WonGoPro loadSession :", e); throw new Error("Chargement impossible : " + (e && e.message || e)); }
       if (!c) throw new Error("Compte non rattaché à un établissement");
       return c;
     },
