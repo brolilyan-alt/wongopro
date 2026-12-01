@@ -9,8 +9,8 @@
 (function () {
   "use strict";
   var CFG = {
-    url:  "https://VOTRE-PROJET.supabase.co",   // Supabase > Project Settings > API > Project URL
-    anon: "VOTRE_CLE_ANON_PUBLIQUE"             // Supabase > Project Settings > API > anon public
+    url:  "https://etfsolphxlrcrrplqgus.supabase.co",   // Supabase > Project Settings > API > Project URL
+    anon: "sb_publishable_ziA0DsR4tWCulhLgdAtYuw_bLhHRGZU"             // Supabase > Project Settings > API > anon public
   };
   if (!window.supabase || CFG.url.indexOf("VOTRE") >= 0) {
     console.warn("WonGoPro : Supabase non configuré → mode local (localStorage)");
