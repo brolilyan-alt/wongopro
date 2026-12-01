@@ -1,10 +1,5 @@
 /* =====================================================================
    WonGoPro · backend Supabase pour WGPStore  (Étape A)
-   À inclure dans index.html, JUSTE APRÈS la 1re balise <script> (WGPStore) :
-     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-     <script src="wgp-supabase.js"></script>
-   Les clés URL + « anon » sont PUBLIQUES par conception (la sécurité = RLS du SQL).
-   N'y mettez JAMAIS la clé « service_role ».
    ===================================================================== */
 (function () {
   "use strict";
@@ -44,7 +39,7 @@
       try { await refreshData(); Store.load(); draw(); } catch (e) {}
     } else {
       console.error("sync etab_data", r.error);
-      say("Synchronisation impossible (" + (r.error.message || "erreur") + "). Nouvel essai à la prochaine action.");
+      say("Synchronisation impossible (" + (r.error.message || "erreur") + ").");
     }
   }
   async function pushKv(k, v) {
@@ -57,43 +52,42 @@
     await sb.from("etab_kv").delete().eq("etab_id", ctx.etab.id).eq("key", k);
   }
 
-  /* Synchronise contact + tarifs vers plateforme_config (admin uniquement) */
+  /* Synchronise tarifs + numéros vers plateforme_config */
   function syncPlatformConfig(v) {
     try {
       var fin = (JSON.parse(v).fin || {});
       var c = fin.contact || {};
       var t = fin.tarif || {};
-      var n = {
-        depot: c.depot || "",
-        appel: c.appel || "",
-        tarifs: t
-      };
-      var sameContact = (n.depot === adminContact.depot && n.appel === adminContact.appel);
-      var sameTarifs  = JSON.stringify(n.tarifs) === JSON.stringify(adminTarifs);
-      if (sameContact && sameTarifs) return;
+      var n = { depot: c.depot || "", appel: c.appel || "", tarifs: t };
+      var sameC = (n.depot === adminContact.depot && n.appel === adminContact.appel);
+      var sameT = JSON.stringify(n.tarifs) === JSON.stringify(adminTarifs);
+      if (sameC && sameT) return;
       adminContact = { depot: n.depot, appel: n.appel };
       adminTarifs  = n.tarifs;
       sb.from("plateforme_config").update(n).eq("id", 1).then(function (r) {
         if (r.error) say("Réglages non enregistrés : " + r.error.message);
         else say("Tarifs et numéros enregistrés");
       });
-    } catch (e) {}
+    } catch (e) { console.error(e); }
   }
 
-  /* Administrateur : charge tous les lycées + tarifs + paiements */
+  /* Charge tout pour l'administrateur plateforme */
   async function loadAdmin(p) {
-    var q = await Promise.all([
-      sb.from("etablissements").select("*").order("created_at"),
-      sb.from("abonnements").select("*"),
-      sb.from("etab_data").select("etab_id,data"),
-      sb.from("plateforme_config").select("depot,appel,tarifs").eq("id", 1).maybeSingle(),
-      sb.from("paiements").select("id, etab_id, date, montant, mode, ref, note").order("date", { ascending: false })
-    ]);
-    if (q[0].error) throw q[0].error;
-    var ab = {}; (q[1].data || []).forEach(function (a) { ab[a.etab_id] = a; });
-    var cf = q[3].data || {};
+    var etabsRes, aboRes, dataRes, cfgRes, paiRes;
+    try { etabsRes = await sb.from("etablissements").select("*").order("created_at"); } catch(e){ etabsRes = {error:e}; }
+    try { aboRes   = await sb.from("abonnements").select("*"); } catch(e){ aboRes = {data:[]}; }
+    try { dataRes  = await sb.from("etab_data").select("etab_id,data"); } catch(e){ dataRes = {data:[]}; }
+    try { cfgRes   = await sb.from("plateforme_config").select("depot,appel,tarifs").eq("id", 1).maybeSingle(); } catch(e){ cfgRes = {data:{}}; }
+    try { paiRes   = await sb.from("paiements").select("id, etab_id, date, montant, mode, ref, note").order("date", { ascending: false }); } catch(e){ paiRes = {data:[]}; }
+
+    if (etabsRes.error) throw etabsRes.error;
+
+    var ab = {};
+    (aboRes.data || []).forEach(function (a) { ab[a.etab_id] = a; });
+    var cf = cfgRes.data || {};
     adminContact = { depot: cf.depot || "", appel: cf.appel || "" };
     adminTarifs  = cf.tarifs || {};
+
     var reg = {
       admin: { id: p.identifiant || "admin", nom: p.nom || "Administrateur" },
       lastEtab: null,
@@ -106,7 +100,7 @@
       }
     };
     cache = {};
-    q[0].data.forEach(function (e) {
+    (etabsRes.data || []).forEach(function (e) {
       var a = ab[e.id] || {};
       reg.etabs.push({
         id: e.id, nom: e.nom, province: e.province, ville: e.ville,
@@ -115,20 +109,21 @@
       });
       reg.fin.abo[e.id] = { formule: a.formule, periode: a.periode, montant: a.montant, fin: a.fin || "" };
     });
-    reg.fin.rec = (q[4].data || []).map(function (r) {
+    reg.fin.rec = (paiRes.data || []).map(function (r) {
       return {
         id: r.id, date: r.date, etab: r.etab_id,
         montant: Number(r.montant) || 0,
         mode: r.mode || "", ref: r.ref || "", note: r.note || ""
       };
     });
-    (q[2].data || []).forEach(function (d) {
+    (dataRes.data || []).forEach(function (d) {
       cache[DATA_PREFIX + d.etab_id] = JSON.stringify(d.data || {});
     });
     cache[REG_KEY] = JSON.stringify(reg);
   }
 
   async function refreshData() {
+    if (!ctx || !ctx.etab) return;
     var d = await sb.from("etab_data").select("data").eq("etab_id", ctx.etab.id).single();
     if (d.data) cache[DATA_PREFIX + ctx.etab.id] = JSON.stringify(d.data.data || {});
   }
@@ -190,7 +185,7 @@
     var reg = {
       etabs: [{
         id: id, nom: e.nom, province: e.province, ville: e.ville, actif: e.actif,
-        demo: e.demo, serie: e.serie, formule: a.formule,
+        demo: e.demo, serie: e.serie, formule: a && a.formule,
         createdAt: (e.created_at || "").slice(0, 10)
       }],
       lastEtab: id,
@@ -202,7 +197,7 @@
         }
       }
     };
-    reg.fin.abo[id] = { formule: a.formule, periode: a.periode, montant: a.montant, fin: a.fin || "" };
+    if (a) reg.fin.abo[id] = { formule: a.formule, periode: a.periode, montant: a.montant, fin: a.fin || "" };
     cache[REG_KEY] = JSON.stringify(reg);
 
     ctx = { profil: p, etab: e, abo: a, admin: false };

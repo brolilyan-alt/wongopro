@@ -5908,7 +5908,7 @@ window.finPaySave=async()=>{
       if(error) throw error;
       await WGPSupabase.refreshAdmin();
       loadRegistry();
-      const nouvelleFin = (data && (typeof data === "string" ? data : data.fin)) || (F().abo[id]&&F().abo[id].fin) || "";
+      const nouvelleFin = (typeof data === "string" ? data : (data && data.fin)) || (F().abo[id]&&F().abo[id].fin) || "";
       toast("Paiement enregistré · valable jusqu'au "+pxD(nouvelleFin));
       PSX.fa=null;
       platDraw();
@@ -5920,6 +5920,7 @@ window.finPaySave=async()=>{
     return;
   }
 
+  /* fallback local */
   const base=ab.fin&&ab.fin>=today()?ab.fin:today(),fin=addM(base,du);
   f.rec.unshift({id:uid(),date:dt,etab:id,montant:mt,mode:md,ref:clean($("fi_rf").value),note:"Abonnement "+((WGP_FORMULES[formule]||{}).nom||formule)+" · "+per+" · "+du+" mois"});
   f.abo[id]={periode:per,montant:mt||ab.montant||0,fin,formule};
@@ -5946,6 +5947,7 @@ window.finSuspExp=async()=>{
     toast("Erreur : "+(err.message||"suspension impossible"));
     return;
   }
+  /* fallback local */
   loadRegistry();const f=F(),t=today();let n=0;
   REGISTRY.etabs.forEach(e=>{const a=f.abo[e.id];if(e.actif!==false&&!e.demo&&a&&a.fin&&a.fin<t){e.actif=false;n++}});
   saveRegistry();toast(n+" espace(s) suspendu(s)");platDraw();
