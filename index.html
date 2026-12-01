@@ -4268,7 +4268,23 @@ function doAdminCreate(){loadRegistry();const err=$("aderr");
  if(p1.length<6){err.textContent="Mot de passe : au moins 6 caractères";return}
  if(p1!==p2){err.textContent="Les mots de passe ne correspondent pas";return}
  REGISTRY.admin={id,nom,h:hash(p1),createdAt:new Date().toISOString().slice(0,10)};saveRegistry();platEnter()}
-function doAdminLogin(){loadRegistry();const err=$("aderr"),a=REGISTRY.admin;
+async function doAdminLogin(){
+  if(!window.WGPSupabase||!WGPSupabase.sb)return doAdminLoginLocal();
+  const err=$("aderr");
+  if(Date.now()<PSX.lock){err.textContent="Trop d'essais : patientez 30 s";return}
+  const id=($("ad_lid").value||"").trim().toLowerCase(),p=$("ad_lp").value||"";
+  if(!id||!p){err.textContent="Saisissez identifiant et mot de passe";return}
+  err.textContent="Connexion…";
+  try{
+    const sb=WGPSupabase.sb,email=id.indexOf("@")>0?id:id+"@wongopro.com";
+    const r=await sb.auth.signInWithPassword({email:email,password:p});
+    if(r.error)throw new Error("Identifiant ou mot de passe incorrect");
+    const pr=(await sb.from("profils").select("is_platform_admin,etab_id").eq("user_id",r.data.user.id).maybeSingle()).data;
+    if(!pr||!pr.is_platform_admin){await sb.auth.signOut();throw new Error("Ce compte n'est pas administrateur")}
+    PSX.tries=0;err.textContent="";platEnter();
+  }catch(e){if(++PSX.tries>=5){PSX.lock=Date.now()+30000;PSX.tries=0}err.textContent=(e&&e.message)||"Identifiant ou mot de passe incorrect"}
+}
+function doAdminLoginLocal(){loadRegistry();const err=$("aderr"),a=REGISTRY.admin;
  if(Date.now()<PSX.lock){err.textContent="Trop d'essais : patientez 30 s";return}
  const id=($("ad_lid").value||"").trim().toLowerCase(),p=$("ad_lp").value||"";
  if(a&&id===a.id&&hash(p)===a.h){PSX.tries=0;platEnter();return}
