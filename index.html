@@ -4268,14 +4268,62 @@ function doAdminCreate(){loadRegistry();const err=$("aderr");
  if(p1.length<6){err.textContent="Mot de passe : au moins 6 caractères";return}
  if(p1!==p2){err.textContent="Les mots de passe ne correspondent pas";return}
  REGISTRY.admin={id,nom,h:hash(p1),createdAt:new Date().toISOString().slice(0,10)};saveRegistry();platEnter()}
-function doAdminLogin(){loadRegistry();const err=$("aderr"),a=REGISTRY.admin;
- if(Date.now()<PSX.lock){err.textContent="Trop d'essais : patientez 30 s";return}
- const id=($("ad_lid").value||"").trim().toLowerCase(),p=$("ad_lp").value||"";
- if(a&&id===a.id&&hash(p)===a.h){PSX.tries=0;platEnter();return}
- if(++PSX.tries>=5){PSX.lock=Date.now()+30000;PSX.tries=0}
- err.textContent="Identifiant ou mot de passe incorrect"}
+async function doAdminLogin(){
+  const err=$("aderr");
+  if(Date.now()<PSX.lock){err.textContent="Trop d'essais : patientez 30 s";return}
+  const id=($("ad_lid").value||"").trim().toLowerCase(), p=$("ad_lp").value||"";
+  if(!id||!p){err.textContent="Identifiant et mot de passe requis";return}
+
+  /* 1. Tentative Supabase (prioritaire) */
+  if(window.WGPSupabase && WGPSupabase.sb){
+    try{
+      const email = id.includes("@") ? id : id + "@wongopro.com";
+      const {data, error} = await WGPSupabase.sb.auth.signInWithPassword({email, password:p});
+      if(error) throw error;
+
+      const {data: profil, error: perr} = await WGPSupabase.sb
+        .from("profils")
+        .select("is_platform_admin, nom, identifiant")
+        .eq("user_id", data.user.id)
+        .maybeSingle();
+
+      if(perr) throw perr;
+      if(!profil || !profil.is_platform_admin){
+        await WGPSupabase.sb.auth.signOut();
+        throw new Error("Ce compte n'est pas administrateur de la plateforme");
+      }
+
+      /* Succès Supabase → on entre */
+      PSX.tries=0;
+      loadRegistry();
+      REGISTRY.admin = REGISTRY.admin || {};
+      REGISTRY.admin.nom = profil.nom || profil.identifiant || id;
+      REGISTRY.admin.id  = profil.identifiant || id;
+      platEnter();
+      return;
+    }catch(e){
+      console.warn("Admin Supabase échoué :", e.message||e);
+      // on continue vers le fallback local
+    }
+  }
+
+  /* 2. Fallback local (ancien comportement) */
+  doAdminLoginLocal(id, p, err);
+}
+
+function doAdminLoginLocal(id, p, err){
+  loadRegistry();
+  const a=REGISTRY.admin;
+  if(a && id===a.id && hash(p)===a.h){
+    PSX.tries=0;
+    platEnter();
+    return;
+  }
+  if(++PSX.tries>=5){PSX.lock=Date.now()+30000;PSX.tries=0}
+  err.textContent="Identifiant ou mot de passe incorrect";
+}
 function platEnter(){loadRegistry();PSX.tab="dash";PSX.ed=null;PSX.q="";PSX.st="";PSX.fo="";$("login").hidden=true;$("app").hidden=true;$("plat").hidden=false;platDraw()}
-function platLogout(){if(window.WGPSupabase&&WGPSupabase.ctx()){WGPSupabase.logout();return}$("plat").hidden=true;$("login").hidden=false;showLoginPanel()}
+function platLogout(){$("plat").hidden=true;$("login").hidden=false;showLoginPanel()}
 function platData(){loadRegistry();return REGISTRY.etabs.map(e=>{let d=null;try{d=JSON.parse(WGPStore.get(etabKey(e.id))||"null")}catch(x){}
  const A=d&&Array.isArray(d.ST)?d.ST.filter(s=>s.actif):[],E=(d&&d.ETAB)||{};
  return{id:e.id,nom:e.nom||E.nom||e.id,province:e.province||E.province||"",ville:e.ville||E.ville||"",actif:e.actif!==false,demo:!!e.demo,createdAt:e.createdAt||"",
@@ -4672,7 +4720,7 @@ function wgpPostLoad(){
 }
 function wgpEnterCloud(c){
   const pe=$("perr");
-  if(c.admin){if(pe)pe.textContent="";try{loadRegistry()}catch(e){}platEnter();return}
+  if(c.admin){if(pe)pe.textContent="Compte administrateur reconnu. L'écran plateforme sera relié à Supabase à l'étape suivante.";return}
   try{loadRegistry()}catch(e){}
   if(!loadEtab(c.etab.id)){if(pe)pe.textContent="Espace vide ou illisible. Contactez l'administrateur.";return}
   wgpPostLoad();
@@ -4687,10 +4735,9 @@ async function doLogin(){
   if(!window.WGPSupabase)return doLoginLocal();
   if(Date.now()<lock){pe.textContent="Trop d'essais : patientez 30 s";return}
   if(!u0||!p){pe.textContent="Saisissez téléphone et mot de passe";return}
-  const isMail=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(u0);
-  if(!isMail&&!wgpIsPhone(u0)){pe.textContent="Entrez le numéro de téléphone de la direction. Les comptes du personnel et des parents arrivent bientôt.";return}
+  if(!wgpIsPhone(u0)){pe.textContent="Entrez le numéro de téléphone de la direction. Les comptes du personnel et des parents arrivent bientôt.";return}
   pe.textContent="Connexion…";
-  try{const c=await (isMail?WGPSupabase.loginEmail(u0.toLowerCase(),p):WGPSupabase.login(wgpNormTel(u0),p));tries=0;pe.textContent="";wgpEnterCloud(c)}
+  try{const c=await WGPSupabase.login(wgpNormTel(u0),p);tries=0;pe.textContent="";wgpEnterCloud(c)}
   catch(e){if(++tries>=5){lock=Date.now()+30000;tries=0}pe.textContent=(e&&e.message)||"Téléphone ou mot de passe incorrect"}
 }
 async function doCreateEtab(){
@@ -4728,7 +4775,7 @@ async function doCreateEtab(){
 /* Reprise automatique de la session Supabase au chargement de la page */
 (async function(){
   if(!window.WGPSupabase)return;
-  try{const c=await WGPSupabase.restore();if(c)wgpEnterCloud(c)}catch(e){console.warn("restore",e)}
+  try{const c=await WGPSupabase.restore();if(c&&!c.admin)wgpEnterCloud(c)}catch(e){console.warn("restore",e)}
 })();
 
 /* ===== Finances Secrétariat + reçus de paiement ===== */
