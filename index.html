@@ -1628,10 +1628,22 @@ function showCreateEtab(){
 
 /* Tarifs annuels par défaut (modifiables par l'administrateur : Abonnements & finances) */
 window.WGP_TARIF_DEFAUT={basic:{annuel:150000},moyen:{annuel:250000},premium:{annuel:450000}};
-window.ceFillTarifs=function(){
+window.ceFillTarifs=async function(){
   try{ if(typeof loadRegistry==="function") loadRegistry(); }catch(e){}
-  const R=(typeof REGISTRY!=="undefined"&&REGISTRY)?REGISTRY:(window.REGISTRY||{});
-  const tf=(R.fin&&R.fin.tarif)||{};
+  let tf = {};
+  try{
+    const R=(typeof REGISTRY!=="undefined"&&REGISTRY)?REGISTRY:(window.REGISTRY||{});
+    tf = (R.fin && R.fin.tarif) || {};
+  }catch(e){}
+
+  /* Si les tarifs ne sont pas encore en mémoire, on les charge depuis Supabase */
+  if((!tf || !Object.keys(tf).length) && window.WGPSupabase && WGPSupabase.sb){
+    try{
+      const {data} = await WGPSupabase.sb.from("plateforme_config").select("tarifs").eq("id",1).maybeSingle();
+      if(data && data.tarifs) tf = data.tarifs;
+    }catch(e){}
+  }
+
   const fmt=n=>{
     n=Math.round(+n||0);
     if(!n) return null;
@@ -1641,7 +1653,7 @@ window.ceFillTarifs=function(){
     const el=document.getElementById("ce_price_"+k);
     if(!el) return;
     const t=tf[k]||{};
-    const annuel=t.annuel||(k==="premium"?tf.annuel:0)||WGP_TARIF_DEFAUT[k].annuel;
+    const annuel=t.annuel||(k==="premium"?tf.annuel:0)||(WGP_TARIF_DEFAUT[k]&&WGP_TARIF_DEFAUT[k].annuel)||0;
     const mensuel=t.mensuel, semestriel=t.semestriel||(k==="premium"?tf.semestriel:0);
     const alt=[];
     if(fmt(mensuel)) alt.push("Mensuel : "+fmt(mensuel));
@@ -4522,29 +4534,9 @@ function platSaveLoc(){const id=PSX.ed,e=findEtab(id);if(!e)return;const p=$("pl
  e.province=p;e.ville=v;saveRegistry();platPatchEtab(id,d=>{d.ETAB=d.ETAB||{};d.ETAB.province=p;d.ETAB.ville=v});
  if(id===currentEtabId){ETAB.province=p;ETAB.ville=v}
  PSX.ed=null;toast("Localisation enregistrée");platDraw()}
-async function platToggle(id){
-  const e=findEtab(id);if(!e)return;
-  const act=e.actif!==false;
-  if(act&&!confirm("Suspendre « "+e.nom+" » ? Ses utilisateurs ne pourront plus se connecter."))return;
-  const nouveau=!act;
-  try{
-    if(window.WGPSupabase && WGPSupabase.sb && WGPSupabase.ctx() && WGPSupabase.ctx().admin){
-      const {error}=await WGPSupabase.sb.from("etablissements").update({actif:nouveau}).eq("id",id);
-      if(error) throw error;
-      await WGPSupabase.refreshAdmin();
-      loadRegistry();
-      toast(nouveau?"Espace réactivé":"Espace suspendu");
-      platDraw();
-      return;
-    }
-  }catch(err){
-    console.error(err);
-    toast("Erreur : "+(err.message||"impossible de modifier le statut"));
-    return;
-  }
-  /* fallback local */
-  e.actif=nouveau;saveRegistry();toast(nouveau?"Espace réactivé":"Espace suspendu");platDraw();
-}
+function platToggle(id){const e=findEtab(id);if(!e)return;const act=e.actif!==false;
+ if(act&&!confirm("Suspendre « "+e.nom+" » ? Ses utilisateurs ne pourront plus se connecter."))return;
+ e.actif=!act;saveRegistry();toast(act?"Espace suspendu":"Espace réactivé");platDraw()}
 function platReset(id){const e=findEtab(id);if(!e)return;const pw=prompt("Nouveau mot de passe pour la direction de « "+e.nom+" » (4 caractères minimum) :");
  if(pw===null)return;if(pw.length<4){toast("Mot de passe trop court");return}
  let ok=false,uid="";const fix=u=>{if(u){u.h=hash(pw);ok=true;uid=u.id}};
@@ -4555,34 +4547,9 @@ function platDel(id){const e=findEtab(id);if(!e)return;
  if(prompt("Supprimer définitivement « "+e.nom+" » et toutes ses données ?\nTapez SUPPRIMER pour confirmer.")!=="SUPPRIMER")return;
  REGISTRY.etabs=REGISTRY.etabs.filter(x=>x.id!==id);if(REGISTRY.lastEtab===id)REGISTRY.lastEtab=null;saveRegistry();
  try{WGPStore.remove(etabKey(id))}catch(x){}toast("Espace supprimé");platDraw()}
-async function platOpen(id){
-  try{
-    /* Si les données ne sont pas en cache, on les charge depuis Supabase */
-    if(window.WGPSupabase && WGPSupabase.sb && WGPSupabase.ctx() && WGPSupabase.ctx().admin){
-      const key = "wgp_etab_" + id;
-      if(!WGPStore.get(key)){
-        const {data, error} = await WGPSupabase.sb.from("etab_data").select("data").eq("etab_id", id).maybeSingle();
-        if(error) throw error;
-        if(data && data.data){
-          WGPStore.set(key, JSON.stringify(data.data));
-        }
-      }
-    }
-    if(!loadEtab(id)){
-      toast("Données de l'espace introuvables");
-      return;
-    }
-  }catch(x){
-    console.error(x);
-    toast("Ouverture impossible : "+(x.message||"erreur"));
-    return;
-  }
-  const u=USERS.find(x=>x.role==="direction")||USERS[0];
-  if(!u){toast("Aucun compte dans cet espace");return}
-  REGISTRY.lastEtab=id;saveRegistry();role=u.role;me=u;$("plat").hidden=true;
-  try{log("Accès administrateur plateforme","")}catch(x){}
-  login();
-}
+function platOpen(id){try{if(!loadEtab(id)){toast("Données de l’espace introuvables");return}}catch(x){toast("Ouverture impossible");return}
+ const u=USERS.find(x=>x.role==="direction")||USERS[0];if(!u){toast("Aucun compte dans cet espace");return}
+ REGISTRY.lastEtab=id;saveRegistry();role=u.role;me=u;$("plat").hidden=true;try{log("Accès administrateur plateforme","")}catch(x){}login()}
 function platPwd(){const a=REGISTRY.admin;if(!a)return;const o=$("pa_o").value,n=$("pa_n").value,c=$("pa_c").value;
  if(hash(o)!==a.h){toast("Mot de passe actuel incorrect");return}
  if(n.length<6){toast("Nouveau mot de passe : 6 caractères minimum");return}
@@ -5895,7 +5862,10 @@ window.finPer=()=>{const p=$("fi_per").value;if($("fi_du")&&PER[p])$("fi_du").va
   const mt=byF[p]||(p==="annuel"&&window.WGP_TARIF_DEFAUT&&WGP_TARIF_DEFAUT[fo]?WGP_TARIF_DEFAUT[fo].annuel:t[p]);
   if(mt && $("fi_mt")) $("fi_mt").value=mt;
 };
-window.finTarifSave=()=>{loadRegistry();const f=F();f.tarif=f.tarif||{};
+window.finTarifSave=async()=>{
+  loadRegistry();
+  const f=F();
+  f.tarif=f.tarif||{};
   ["basic","moyen","premium"].forEach(k=>{
     f.tarif[k]={
       mensuel:Math.max(0,num("ft_"+k+"_m")||0),
@@ -5907,7 +5877,33 @@ window.finTarifSave=()=>{loadRegistry();const f=F();f.tarif=f.tarif||{};
   f.tarif.semestriel=f.tarif.premium.semestriel;
   f.tarif.annuel=f.tarif.premium.annuel;
   f.contact={depot:clean(($("ft_depot")||{}).value||""),appel:clean(($("ft_appel")||{}).value||"")};
-  saveRegistry();toast("Tarifs de référence enregistrés");platDraw()};
+  saveRegistry(); /* déclenche syncPlatformConfig vers Supabase */
+
+  /* Force aussi l'écriture directe pour être sûr */
+  try{
+    if(window.WGPSupabase && WGPSupabase.sb && WGPSupabase.ctx() && WGPSupabase.ctx().admin){
+      const {error} = await WGPSupabase.sb.from("plateforme_config").update({
+        depot: f.contact.depot,
+        appel: f.contact.appel,
+        tarifs: f.tarif
+      }).eq("id", 1);
+      if(error) throw error;
+      await WGPSupabase.refreshAdmin();
+      loadRegistry();
+      toast("Tarifs et numéros enregistrés");
+      platDraw();
+      try{ if(typeof ceFillTarifs==="function") ceFillTarifs(); }catch(e){}
+      return;
+    }
+  }catch(err){
+    console.error(err);
+    toast("Erreur : "+(err.message||"impossible d'enregistrer les tarifs"));
+    return;
+  }
+  toast("Tarifs de référence enregistrés");
+  platDraw();
+  try{ if(typeof ceFillTarifs==="function") ceFillTarifs(); }catch(e){}
+};
 window.finPaySave=()=>{loadRegistry();const f=F(),id=PSX.fa,e=findEtab(id);if(!e)return;
  const ab=f.abo[id]||{};
  const mt=num("fi_mt"),du=Math.round(num("fi_du")),dt=$("fi_dt").value,md=$("fi_md").value,per=$("fi_per").value;
