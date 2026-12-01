@@ -1,1 +1,0 @@
-try{var _t=WGPStore.get("wgp_theme");if(_t==="light"||_t==="dark")document.documentElement.setAttribute("data-theme",_t)}catch(e){}
