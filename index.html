@@ -4295,6 +4295,7 @@ async function doAdminLogin(){
 
       /* Succès Supabase → on entre */
       PSX.tries=0;
+      await WGPSupabase.enterAdmin(profil);
       loadRegistry();
       REGISTRY.admin = REGISTRY.admin || {};
       REGISTRY.admin.nom = profil.nom || profil.identifiant || id;
@@ -4323,7 +4324,7 @@ function doAdminLoginLocal(id, p, err){
   err.textContent="Identifiant ou mot de passe incorrect";
 }
 function platEnter(){loadRegistry();PSX.tab="dash";PSX.ed=null;PSX.q="";PSX.st="";PSX.fo="";$("login").hidden=true;$("app").hidden=true;$("plat").hidden=false;platDraw()}
-function platLogout(){$("plat").hidden=true;$("login").hidden=false;showLoginPanel()}
+function platLogout(){if(window.WGPSupabase&&WGPSupabase.ctx()){WGPSupabase.logout();return}$("plat").hidden=true;$("login").hidden=false;showLoginPanel()}
 function platData(){loadRegistry();return REGISTRY.etabs.map(e=>{let d=null;try{d=JSON.parse(WGPStore.get(etabKey(e.id))||"null")}catch(x){}
  const A=d&&Array.isArray(d.ST)?d.ST.filter(s=>s.actif):[],E=(d&&d.ETAB)||{};
  return{id:e.id,nom:e.nom||E.nom||e.id,province:e.province||E.province||"",ville:e.ville||E.ville||"",actif:e.actif!==false,demo:!!e.demo,createdAt:e.createdAt||"",
@@ -4720,7 +4721,7 @@ function wgpPostLoad(){
 }
 function wgpEnterCloud(c){
   const pe=$("perr");
-  if(c.admin){if(pe)pe.textContent="Compte administrateur reconnu. L'écran plateforme sera relié à Supabase à l'étape suivante.";return}
+  if(c.admin){if(pe)pe.textContent="";platEnter();return}
   try{loadRegistry()}catch(e){}
   if(!loadEtab(c.etab.id)){if(pe)pe.textContent="Espace vide ou illisible. Contactez l'administrateur.";return}
   wgpPostLoad();
@@ -4775,7 +4776,7 @@ async function doCreateEtab(){
 /* Reprise automatique de la session Supabase au chargement de la page */
 (async function(){
   if(!window.WGPSupabase)return;
-  try{const c=await WGPSupabase.restore();if(c&&!c.admin)wgpEnterCloud(c)}catch(e){console.warn("restore",e)}
+  try{const c=await WGPSupabase.restore();if(c)wgpEnterCloud(c)}catch(e){console.warn("restore",e)}
 })();
 
 /* ===== Finances Secrétariat + reçus de paiement ===== */
