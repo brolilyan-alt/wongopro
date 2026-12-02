@@ -3190,7 +3190,7 @@ window.grpSaveUI=()=>{
 };
 
 function edtNorm(){Object.keys(EDT).forEach(c=>(EDT[c]||[]).forEach(day=>{while(day.length<NP)day.push("")}))}
-function autoEDT(){try{wzDistrib({})}catch(e){}assignRooms();let best=null;for(let a=0;a<30;a++){const r=tryGen();if(!best||r.unp<best.unp)best=r;if(!r.unp)break}EDT=best.E;const noTeacher=CL.reduce((a,c)=>a+SUB.filter(x=>taughtC(c,x[0])&&!ASG[c][x[0]]).reduce((h,x)=>h+hc(x,c),0),0);UNP=best.unp+noTeacher}
+function autoEDT(){try{wzDistrib({})}catch(e){}assignRooms();let best=null;for(let a=0;a<30;a++){const r=tryGen();if(!best||r.unp<best.unp)best=r;if(!r.unp)break}EDT=best.E;CL.forEach(c=>SUB.forEach(x=>{const tt=ASG[c]&&ASG[c][x[0]];if(tt&&!((ASGX[c]||{})[x[0]]))(ASGP[c]=ASGP[c]||{})[x[0]]=tt}));const noTeacher=CL.reduce((a,c)=>a+SUB.filter(x=>taughtC(c,x[0])&&!ASG[c][x[0]]).reduce((h,x)=>h+hc(x,c),0),0);UNP=best.unp+noTeacher}
 function genEDT(){autoEDT();log("Génération des emplois du temps",UNP?UNP+" h non placées":"complète");draw()}
 function tryGen(){const occ={},room={},sp={},E={};let unp=0;
  grpClean();grpSyncASG();
@@ -3208,36 +3208,20 @@ function tryGen(){const occ={},room={},sp={},E={};let unp=0;
   items.sort((a,b)=>b[1]-a[1]||Math.random()-.5);
   for(let d=0;d<ND;d++)if(!DAYOFF[d])for(let p=w[0];p<=w[1];p++)sl.push([d,p]);sl.sort(()=>Math.random()-.5);const fb=wzFB(),slP=sl.slice().sort((a,b)=>(BRK[a[1]-1]?0:1)-(BRK[b[1]-1]?0:1));
   items.forEach(([m,len])=>{
-   // Une seule séance de cette matière par classe et par jour.
-   // Une séance de 2 h doit rester consécutive : on ne la découpe jamais en deux séances d'1 h.
+   // Enseignant : celui de la classe primaire (synchronisé pour les matières communes)
    const t=ASG[c][m]||members.map(cl=>(ASG[cl]||{})[m]).find(Boolean),ty=subTy(m),lim=ty==="E"?TERR:LABO,
    free=(d,p)=>{const k=d+"-"+p;if(g[d][p]||occ[k+t]||(UNAV[t]||[]).includes(k))return false;if(ty){if((sp[k+ty]||0)>=lim)return false}else{if(!roomsMem.length)return false;if(roomsMem.some(rr=>room[k+"|"+rr]))return false}return true},
    put=(d,p)=>{const k=d+"-"+p;g[d][p]=m;if(t)occ[k+t]=1;if(ty)sp[k+ty]=(sp[k+ty]||0)+1;else roomsMem.forEach(rr=>{if(rr)room[k+"|"+rr]=1})},
-   n=d=>g[d].filter(Boolean).length;
-   let placed=false;
-   const candidates=len>=2?sl:slP;
-   for(const[d,p]of candidates){
-    if(g[d].includes(m)||n(d)+len>MAXJ)continue;
-    if(len>=2&&p+len-1>w[1])continue;
-    if(len===1&&NO1E&&p<=fb)continue;
-    let fits=true;
-    for(let q=0;q<len;q++){
-     if((q<len-1&&BRK[p+q])||!free(d,p+q)){fits=false;break}
-    }
-    if(!fits)continue;
-    for(let q=0;q<len;q++)put(d,p+q);
-    placed=true;break;
-   }
-   if(!placed)unp+=len;
-  });
+   n=d=>g[d].filter(Boolean).length;let done=0;
+   if(len>=2)for(const strict of[1]){for(const[d,p]of sl){if(p+len-1>w[1]||n(d)+len>MAXJ||(strict&&g[d].includes(m)))continue;let k2=true;for(let q=0;q<len;q++){if((q<len-1&&BRK[p+q])||!free(d,p+q)){k2=false;break}}if(!k2)continue;for(let q=0;q<len;q++)put(d,p+q);done=len;break}if(done)break}
+   for(;done<len;done++){let ok=false;for(const strict of[1]){for(const[d,p]of slP){if(n(d)>=MAXJ||(NO1E&&p<=fb)||(strict&&g[d].includes(m))||!free(d,p))continue;put(d,p);ok=true;break}if(ok)break}if(!ok)unp++}});
   // Même grille pour toutes les classes du regroupement
   members.forEach(cl=>{E[cl]=g.map(day=>day.slice())});
  });
  return{E,unp}}
 function editCell(d,p,m){const c=sel.cl,k=d+"-"+p,peers=new Set(grpPeers(c).concat([c]));
  if(m){const t=ASG[c][m],ty=subTy(m);let bad="";
-  if(EDT[c]&&EDT[c][d]&&EDT[c][d].some((x,q)=>q!==p&&x===m))bad="Cette matière a déjà une séance dans cette classe ce jour";
-  CL.forEach(c2=>{if(bad||peers.has(c2))return;const m2=EDT[c2][d][p];if(m2&&ASG[c2][m2]===t)bad="Enseignant déjà occupé ("+c2+")"});
+  CL.forEach(c2=>{if(peers.has(c2))return;const m2=EDT[c2][d][p];if(m2&&ASG[c2][m2]===t)bad="Enseignant déjà occupé ("+c2+")"});
   if(!bad&&(UNAV[t]||[]).includes(k))bad="Enseignant indisponible";
   if(!bad&&!ty){if(!ROOM[c])bad="Cette classe n'a pas de salle";else{const o=CL.find(c2=>!peers.has(c2)&&ROOM[c2]===ROOM[c]&&EDT[c2]&&EDT[c2][d][p]&&!subTy(EDT[c2][d][p]));if(o)bad="Salle "+rmC(c)+" déjà occupée par "+o}}
   if(!bad&&ty&&CL.filter(c2=>!peers.has(c2)&&EDT[c2][d][p]&&subTy(EDT[c2][d][p])===ty).length>=(ty==="E"?TERR:LABO))bad=ty==="E"?"Tous les terrains EPS sont occupés":"Tous les laboratoires sont occupés";
