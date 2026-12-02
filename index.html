@@ -3208,20 +3208,36 @@ function tryGen(){const occ={},room={},sp={},E={};let unp=0;
   items.sort((a,b)=>b[1]-a[1]||Math.random()-.5);
   for(let d=0;d<ND;d++)if(!DAYOFF[d])for(let p=w[0];p<=w[1];p++)sl.push([d,p]);sl.sort(()=>Math.random()-.5);const fb=wzFB(),slP=sl.slice().sort((a,b)=>(BRK[a[1]-1]?0:1)-(BRK[b[1]-1]?0:1));
   items.forEach(([m,len])=>{
-   // Enseignant : celui de la classe primaire (synchronisé pour les matières communes)
+   // Une seule séance de cette matière par classe et par jour.
+   // Une séance de 2 h doit rester consécutive : on ne la découpe jamais en deux séances d'1 h.
    const t=ASG[c][m]||members.map(cl=>(ASG[cl]||{})[m]).find(Boolean),ty=subTy(m),lim=ty==="E"?TERR:LABO,
    free=(d,p)=>{const k=d+"-"+p;if(g[d][p]||occ[k+t]||(UNAV[t]||[]).includes(k))return false;if(ty){if((sp[k+ty]||0)>=lim)return false}else{if(!roomsMem.length)return false;if(roomsMem.some(rr=>room[k+"|"+rr]))return false}return true},
    put=(d,p)=>{const k=d+"-"+p;g[d][p]=m;if(t)occ[k+t]=1;if(ty)sp[k+ty]=(sp[k+ty]||0)+1;else roomsMem.forEach(rr=>{if(rr)room[k+"|"+rr]=1})},
-   n=d=>g[d].filter(Boolean).length;let done=0;
-   if(len>=2)for(const strict of[1,0]){for(const[d,p]of sl){if(p+len-1>w[1]||n(d)+len>MAXJ||(strict&&g[d].includes(m)))continue;let k2=true;for(let q=0;q<len;q++){if((q<len-1&&BRK[p+q])||!free(d,p+q)){k2=false;break}}if(!k2)continue;for(let q=0;q<len;q++)put(d,p+q);done=len;break}if(done)break}
-   for(;done<len;done++){let ok=false;for(const strict of[1,0]){for(const[d,p]of slP){if(n(d)>=MAXJ||(NO1E&&p<=fb)||(strict&&g[d].includes(m))||!free(d,p))continue;put(d,p);ok=true;break}if(ok)break}if(!ok)unp++}});
+   n=d=>g[d].filter(Boolean).length;
+   let placed=false;
+   const candidates=len>=2?sl:slP;
+   for(const[d,p]of candidates){
+    if(g[d].includes(m)||n(d)+len>MAXJ)continue;
+    if(len>=2&&p+len-1>w[1])continue;
+    if(len===1&&NO1E&&p<=fb)continue;
+    let fits=true;
+    for(let q=0;q<len;q++){
+     if((q<len-1&&BRK[p+q])||!free(d,p+q)){fits=false;break}
+    }
+    if(!fits)continue;
+    for(let q=0;q<len;q++)put(d,p+q);
+    placed=true;break;
+   }
+   if(!placed)unp+=len;
+  });
   // Même grille pour toutes les classes du regroupement
   members.forEach(cl=>{E[cl]=g.map(day=>day.slice())});
  });
  return{E,unp}}
 function editCell(d,p,m){const c=sel.cl,k=d+"-"+p,peers=new Set(grpPeers(c).concat([c]));
  if(m){const t=ASG[c][m],ty=subTy(m);let bad="";
-  CL.forEach(c2=>{if(peers.has(c2))return;const m2=EDT[c2][d][p];if(m2&&ASG[c2][m2]===t)bad="Enseignant déjà occupé ("+c2+")"});
+  if(EDT[c]&&EDT[c][d]&&EDT[c][d].some((x,q)=>q!==p&&x===m))bad="Cette matière a déjà une séance dans cette classe ce jour";
+  CL.forEach(c2=>{if(bad||peers.has(c2))return;const m2=EDT[c2][d][p];if(m2&&ASG[c2][m2]===t)bad="Enseignant déjà occupé ("+c2+")"});
   if(!bad&&(UNAV[t]||[]).includes(k))bad="Enseignant indisponible";
   if(!bad&&!ty){if(!ROOM[c])bad="Cette classe n'a pas de salle";else{const o=CL.find(c2=>!peers.has(c2)&&ROOM[c2]===ROOM[c]&&EDT[c2]&&EDT[c2][d][p]&&!subTy(EDT[c2][d][p]));if(o)bad="Salle "+rmC(c)+" déjà occupée par "+o}}
   if(!bad&&ty&&CL.filter(c2=>!peers.has(c2)&&EDT[c2][d][p]&&subTy(EDT[c2][d][p])===ty).length>=(ty==="E"?TERR:LABO))bad=ty==="E"?"Tous les terrains EPS sont occupés":"Tous les laboratoires sont occupés";
@@ -4093,9 +4109,13 @@ const ptOK=()=>role==="sg"||role==="direction",
  ptHs=h=>String(h).replace(".",",")+" h",
  ptTch=()=>TCH.filter(t=>!/^Poste vacant/.test(t[1])).slice().sort((a,b)=>a[1].localeCompare(b[1],"fr"));
 function ptSched(tid,date){const d=ptDay(date),o=[];if(!(d<ND))return o;
- CL.forEach(c=>{const day=EDT[c]&&EDT[c][d];if(!day)return;const m={};
-  day.forEach(x=>{if(x&&ASG[c]&&ASG[c][x]===tid)m[x]=(m[x]||0)+1});
-  Object.keys(m).forEach(k=>o.push({cl:c,mat:k,h:m[k]}))});return o}
+ /* Le JOUR, la CLASSE et la matière viennent de l'emploi du temps ; le créneau horaire et le nombre de périodes sont ignorés.
+    Heures prévues par séance = heures accordées (Personnel) réparties sur les séances (jour · classe · matière) de la semaine. */
+ const sub=dd=>{const r=[];CL.forEach(c=>{const day=EDT[c]&&EDT[c][dd];if(!day)return;const m={};day.forEach(x=>{if(x&&ASG[c]&&ASG[c][x]===tid)m[x]=1});Object.keys(m).forEach(k=>r.push({cl:c,mat:k}))});return r};
+ const jour=sub(d);if(!jour.length)return o;
+ let n=0;for(let i=0;i<ND;i++)n+=sub(i).length;
+ const Q=TQ[tid]||NORM_H,h=Math.max(0.5,Math.round(Q/Math.max(n,1)*2)/2);
+ jour.forEach(s=>o.push({cl:s.cl,mat:s.mat,h}));return o}
 const ptMats=tid=>{const o=[];CL.forEach(c=>Object.keys(ASG[c]||{}).forEach(m=>{if(ASG[c][m]===tid)o.push([c,m])}));return o};
 const ptLocked=(tid,date)=>finVacMode()==="pointe"&&!!((FOND.vacPay||{})[String(date).slice(0,7)]||{})[tid];
 let PT_ROWS=[];
@@ -6360,6 +6380,46 @@ VIEWS.users=function(){
   };
   const _ns=newStudent;newStudent=function(){const s=_ns.apply(this,arguments);if(s&&WGP_ELEVES_LOGIN&&wgpCloudMode())wgpAutoSoon();return s};
 })();
+</script>
+
+<script id="wgp-prevision">
+/* =====================================================================
+   Prévisionnel du coût des vacations
+   = nombre d'enseignants × heures accordées (Personnel) × semaines/mois × taux horaire
+   Affiché dans Finances › État de Finance et Finances › Vacations.
+   ===================================================================== */
+function fpCalc(){
+  const sem=+FOND.sem||4,mois=+FOND.mois||9,ym=finYM();
+  const rows=foTch().map(t=>{const hs=+(TQ[t[0]]||NORM_H),hm=hs*sem,tx=foRate(t[0]);return{id:t[0],nom:t[1],dep:t[2],hs,hm,tx,m:hm*tx,real:finVacPt(t[0],ym)*tx}});
+  const dep={};rows.forEach(r=>{const d=dep[r.dep]=dep[r.dep]||{n:0,hs:0,hm:0,m:0};d.n++;d.hs+=r.hs;d.hm+=r.hm;d.m+=r.m});
+  const sum=k=>rows.reduce((a,r)=>a+r[k],0);
+  return{sem,mois,ym,rows,dep,T:{n:rows.length,hs:sum("hs"),hm:sum("hm"),m:sum("m"),real:sum("real")}};
+}
+function fpDepName(c){const d=(typeof DEPS!=="undefined"?DEPS:[]).find(x=>x[0]===c);return d?d[1]:c}
+function fpCsv(){
+  const C=fpCalc(),f=n=>String(n).replace(".",",");
+  try{log("Export","prévisionnel des vacations")}catch(e){}
+  dl("previsionnel-vacations-"+C.ym+".csv",toCSV([["Enseignant","Département","H accordées/sem","H/mois","Taux horaire","Coût mensuel","Coût annuel"]].concat(C.rows.map(r=>[r.nom,fpDepName(r.dep),f(r.hs),f(r.hm),r.tx,r.m,r.m*C.mois]))));
+}
+function fpHTML(){
+  const C=fpCalc(),T=C.T,nE=Math.max(0,Math.floor(+sel.fpN||0)),hE=+(sel.fpH||NORM_H)||NORM_H,tx=+FOND.taux||0,ex=nE*hE*C.sem*tx,ecart=T.real-T.m;
+  const dl=Object.keys(C.dep).sort().map(k=>{const d=C.dep[k];return'<tr><td>'+fpDepName(k)+'</td><td>'+d.n+'</td><td>'+d.hs+' h</td><td>'+d.hm+' h</td><td class="num">'+money(d.m)+'</td><td class="num">'+money(d.m*C.mois)+'</td></tr>'}).join("");
+  return'<div class="card"><h3>📊 Prévisionnel des vacations <span class="mu">(enseignants × heures accordées × semaines × taux)</span></h3>'
+   +'<div class="fin-kpis"><div class="fin-kpi"><div class="lb">Enseignants</div><div class="vl">'+T.n+'</div></div>'
+   +'<div class="fin-kpi"><div class="lb">Heures accordées / semaine</div><div class="vl">'+T.hs+' h</div></div>'
+   +'<div class="fin-kpi"><div class="lb">Coût mensuel prévisionnel</div><div class="vl">'+money(T.m)+'</div></div>'
+   +'<div class="fin-kpi"><div class="lb">Coût annuel prévisionnel ('+C.mois+' mois)</div><div class="vl">'+money(T.m*C.mois)+'</div></div></div>'
+   +'<p class="mu">Réalisé en '+finYMLab(C.ym)+' (heures pointées × taux) : <b>'+money(T.real)+'</b> · écart avec le prévisionnel : <b class="'+(ecart>0?"bad":"good")+'">'+(ecart>0?"+":"")+money(ecart)+'</b></p>'
+   +'<div class="tw"><table><tr><th>Département</th><th>Enseignants</th><th>H / semaine</th><th>H / mois</th><th class="num">Coût mensuel</th><th class="num">Coût annuel</th></tr>'+(dl||'<tr><td colspan="6" class="mu">Aucun enseignant recruté.</td></tr>')
+   +'<tr class="tot"><td><b>Total</b></td><td><b>'+T.n+'</b></td><td><b>'+T.hs+' h</b></td><td><b>'+T.hm+' h</b></td><td class="num"><b>'+money(T.m)+'</b></td><td class="num"><b>'+money(T.m*C.mois)+'</b></td></tr></table></div>'
+   +'<div class="noprint" style="margin-top:10px"><b>Simulation : et si on recrute ?</b> '
+   +'<label class="mu">Enseignants en plus <input class="n" type="number" min="0" max="200" value="'+nE+'" style="width:70px" onchange="set(\'fpN\',this.value)"></label> '
+   +'<label class="mu">Heures / semaine chacun <input class="n" type="number" min="1" max="40" step="0.5" value="'+hE+'" style="width:70px" onchange="set(\'fpH\',this.value)"></label> '
+   +'<button class="btn g" onclick="fpCsv()">Exporter CSV</button></div>'
+   +(nE?'<p>Avec <b>'+nE+'</b> enseignant(s) de plus ('+hE+' h/sem. au taux de '+money(tx)+'/h) : <b>'+money(T.m+ex)+'</b> par mois (<b>+'+money(ex)+'</b>) · <b>'+money((T.m+ex)*C.mois)+'</b> sur l\u2019année.</p>':'')
+   +'<p class="mu">Calcul : heures accordées saisies dans Personnel × '+C.sem+' semaines par mois × taux horaire (taux propre à l\u2019enseignant, sinon taux général). Semaines par mois, taux et durée de l\u2019année : Finances › Paramètres.</p></div>';
+}
+['fin_dash','fin_vac'].forEach(k=>{const f=VIEWS[k];if(!f)return;VIEWS[k]=function(){const h=f.apply(this,arguments);if(!finOK())return h;try{return/<\/div>\s*$/.test(h)?h.replace(/<\/div>\s*$/,fpHTML()+'</div>'):h+fpHTML()}catch(e){return h}}});
 </script>
 
 </body></html>
