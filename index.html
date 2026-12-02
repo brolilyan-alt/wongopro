@@ -6263,20 +6263,28 @@ async function wgpLoadPF(){
   try{wgpPF=await WGPSupabase.listerComptes()}catch(e){wgpPF=[];toast("Liste des comptes : "+((e&&e.message)||"erreur"))}
   wgpPFbusy=false;if(role&&view==="users")draw();
 }
+function wgpNote(m,bad){
+  try{const e=document.getElementById("nu_msg");if(e){e.textContent=m;e.style.color=bad?"#ff8a80":"#7be0a0"}}catch(x){}
+  try{toast(m)}catch(x){}
+}
 async function wgpAcCreer(){
+ try{
   const s=String(($("nu_suf")||{}).value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
   const nom=clean(($("nu_n")||{}).value||""),r=($("nu_r")||{}).value;
-  if(s.length<2||s.length>20){toast("Identifiant : 2 à 20 caractères (lettres et chiffres, sans accent ni espace)");return}
-  if(!nom){toast("Indiquez le nom de la personne");return}
-  if(r==="rs"&&(wgpPF||[]).some(a=>a.role==="rs")){toast("Un RS est déjà nommé : supprimez d'abord son compte");return}
+  if(s.length<2||s.length>20){wgpNote("Identifiant : 2 à 20 caractères (lettres et chiffres, sans accent ni espace)",1);return}
+  if(!nom){wgpNote("Indiquez le nom de la personne",1);return}
+  if(r==="rs"&&(wgpPF||[]).some(a=>a.role==="rs")){wgpNote("Un RS est déjà nommé : supprimez d'abord son compte",1);return}
+  wgpNote("Création en cours…");
   try{
+    if(typeof WGPSupabase.creerCompte!=="function")throw new Error("wgp-supabase.js n'est pas à jour : remplacez-le sur GitHub puis faites Ctrl+F5");
     const x=await WGPSupabase.creerCompte({role:r,suffixe:s,nom:nom});
     for(let k=USERS.length-1;k>=0;k--)if(USERS[k].id===x.identifiant)USERS.splice(k,1);
     USERS.push({id:x.identifiant,role:r,nom:nom,cloud:1});
     try{log("Compte créé",x.identifiant+(r==="rs"?" (RS)":""))}catch(e){}Store.save();
     const f={ident:x.identifiant,mdp:x.mdp,nom:nom,type:wgpRoleLabel(r),grp:"Personnel"};
     WGP_FICHES.push(f);wgpPF=null;wgpFicheBar();wgpCredModal([f]);draw();
-  }catch(e){toast((e&&e.message)||"Création impossible")}
+  }catch(e){wgpNote((e&&e.message)||"Création impossible",1)}
+ }catch(e2){wgpNote("Erreur : "+((e2&&e2.message)||e2),1)}
 }
 async function wgpAcReset(i){
   const a=(wgpPF||[])[i];if(!a||!confirm("Générer un nouveau mot de passe provisoire pour "+a.identifiant+" ?"))return;
@@ -6331,7 +6339,7 @@ VIEWS.users=function(){
    +'<input id="nu_suf" placeholder="ndong123" autocapitalize="none" spellcheck="false" style="border-radius:0 6px 6px 0;width:150px"></span>'
    +'<input id="nu_n" placeholder="Nom et prénom"> <select id="nu_r">'+rolesBase.map(r=>'<option value="'+wgpEsc(r)+'">'+wgpEsc(RL[r]||r)+'</option>').join("")+'</select>'
    +'<button class="btn" onclick="wgpAcCreer()">Créer</button></div>'
-   +'<p class="mu">Un mot de passe provisoire est généré : il s\u2019affiche une seule fois sur une fiche imprimable. La personne devra le changer à sa première connexion.</p></div>'
+   +'<p class="mu">Un mot de passe provisoire est généré : il s\u2019affiche une seule fois sur une fiche imprimable. La personne devra le changer à sa première connexion.</p><div id="nu_msg" role="status" style="margin-top:8px;font-weight:600;min-height:20px"></div></div>'
    +(miss.length?'<div class="card"><h3>Comptes manquants</h3><p>'+miss.length+' personne(s) n\u2019ont pas encore de compte de connexion.</p><button class="btn" onclick="wgpAcMissingGo()">Créer les comptes manquants</button></div>':'')
    +(WGP_FICHES.length?'<div class="card"><h3>Fiches de connexion</h3><p>'+WGP_FICHES.length+' fiche(s) en attente d\u2019impression.</p><button class="btn" onclick="wgpFichePrint()">🖨️ Imprimer (PDF)</button> <button class="btn g" onclick="wgpFicheClear()">Terminé</button></div>':'')
    +(locaux.length?'<div class="card"><h3>Anciens comptes sans connexion</h3><p class="mu">Ces comptes existent seulement dans les données locales et ne peuvent pas se connecter. Vous pouvez les retirer.</p>'

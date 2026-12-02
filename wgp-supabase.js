@@ -37,7 +37,16 @@
     var r = await sb.functions.invoke("gerer-comptes", { body: body });
     if (r.error) {
       var msg = "Connexion au serveur impossible. Réessayez.";
-      try { if (r.error.context && r.error.context.json) { var j = await r.error.context.json(); if (j && j.erreur) msg = j.erreur; } } catch (e) {}
+      try {
+        var st = r.error.context && r.error.context.status;
+        if (r.error.context && r.error.context.json) {
+          var j = await r.error.context.json();
+          if (j && j.erreur) msg = j.erreur;
+          else if (st === 404) msg = "La fonction « gerer-comptes » n'est pas déployée sur Supabase (erreur 404).";
+          else if (st === 401) msg = "Jeton refusé par Supabase (401) : déployez la fonction avec « Verify JWT » désactivé.";
+          else if (j && (j.message || j.msg)) msg = "Supabase (" + (st || "?") + ") : " + (j.message || j.msg);
+        }
+      } catch (e) {}
       throw new Error(msg);
     }
     if (r.data && r.data.erreur) throw new Error(r.data.erreur);
