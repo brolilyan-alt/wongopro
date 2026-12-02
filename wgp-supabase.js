@@ -34,23 +34,29 @@
   }
   /* Appel de l'Edge Function (le JWT de l'utilisateur est joint automatiquement) */
   async function callFn(body) {
-    var r = await sb.functions.invoke("gerer-comptes", { body: body });
-    if (r.error) {
-      var msg = "Connexion au serveur impossible. Réessayez.";
-      try {
-        var st = r.error.context && r.error.context.status;
-        if (r.error.context && r.error.context.json) {
-          var j = await r.error.context.json();
-          if (j && j.erreur) msg = j.erreur;
-          else if (st === 404) msg = "La fonction « gerer-comptes » n'est pas déployée sur Supabase (erreur 404).";
-          else if (st === 401) msg = "Jeton refusé par Supabase (401) : déployez la fonction avec « Verify JWT » désactivé.";
-          else if (j && (j.message || j.msg)) msg = "Supabase (" + (st || "?") + ") : " + (j.message || j.msg);
-        }
-      } catch (e) {}
-      throw new Error(msg);
+    var tok = null;
+    try { var ss = await Promise.race([sb.auth.getSession(), new Promise(function (_, rej) { setTimeout(function () { rej(new Error("session")); }, 8000); })]); tok = ss && ss.data && ss.data.session && ss.data.session.access_token; } catch (e) {}
+    if (!tok) throw new Error("Session introuvable : déconnectez-vous puis reconnectez-vous.");
+    var ctl = new AbortController(), tm = setTimeout(function () { ctl.abort(); }, 30000), res;
+    try {
+      res = await fetch(CFG.url.replace(/\/+$/, "") + "/functions/v1/gerer-comptes", {
+        method: "POST", signal: ctl.signal,
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + tok, "apikey": CFG.anon },
+        body: JSON.stringify(body)
+      });
+    } catch (e) {
+      throw new Error(e && e.name === "AbortError" ? "Le serveur ne répond pas (30 s). Vérifiez que la fonction « gerer-comptes » est bien déployée." : "Connexion au serveur impossible (réseau ou CORS). Détail : " + (e && e.message));
+    } finally { clearTimeout(tm); }
+    var txt = "", j = null;
+    try { txt = await res.text(); j = JSON.parse(txt); } catch (e) {}
+    if (!res.ok) {
+      var m = (j && (j.erreur || j.message || j.msg)) || txt.slice(0, 200) || "réponse vide";
+      if (res.status === 404) m = "La fonction « gerer-comptes » est introuvable sur Supabase (404). Vérifiez son nom.";
+      else if (res.status === 401) m = "Refusé par Supabase (401) : désactivez « Verify JWT » sur la fonction. " + m;
+      throw new Error(m + " [" + res.status + "]");
     }
-    if (r.data && r.data.erreur) throw new Error(r.data.erreur);
-    return r.data;
+    if (j && j.erreur) throw new Error(j.erreur);
+    return j;
   }
   /* Jamais de condensé de mot de passe (champ « h ») dans le bloc partagé du lycée */
   function stripHashes(v) {
