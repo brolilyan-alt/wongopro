@@ -2,6 +2,8 @@
    WonGoPro · backend Supabase pour WGPStore  (version corrigée)
    Corrige : synchro de l'administrateur général, suspension/réactivation,
    réglages (tarifs, numéros, modules, fonds de connexion), compte admin.
+   + Connexion par identifiant préfixé (code du lycée) ou par téléphone (direction),
+     changement de mot de passe obligatoire, gestion des comptes via l'Edge Function « gerer-comptes ».
    Les clés URL + « anon » sont PUBLIQUES. N'y mettez JAMAIS « service_role ».
    ===================================================================== */
 (function () {
@@ -23,6 +25,32 @@
   var cache = {}, ctx = null, pending = {}, timers = {}, known = null, adminBase = {};
 
   function phoneToEmail(tel) { return String(tel).replace(/\D/g, "") + "@tel.wongopro.app"; }
+  /* identifiant préfixé -> e-mail technique (aucun e-mail n'est envoyé) : minuscules, sans accent ni espace */
+  function normIdent(x) { return String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, ""); }
+  function identToEmail(x) { return normIdent(x) + "@wongopro.app"; }
+  function loginEmail(x) {
+    var t = String(x || "").trim();
+    return (/^[+\d\s().-]+$/.test(t) && t.replace(/\D/g, "").length >= 7) ? phoneToEmail(t) : identToEmail(t);
+  }
+  /* Appel de l'Edge Function (le JWT de l'utilisateur est joint automatiquement) */
+  async function callFn(body) {
+    var r = await sb.functions.invoke("gerer-comptes", { body: body });
+    if (r.error) {
+      var msg = "Connexion au serveur impossible. Réessayez.";
+      try { if (r.error.context && r.error.context.json) { var j = await r.error.context.json(); if (j && j.erreur) msg = j.erreur; } } catch (e) {}
+      throw new Error(msg);
+    }
+    if (r.data && r.data.erreur) throw new Error(r.data.erreur);
+    return r.data;
+  }
+  /* Jamais de condensé de mot de passe (champ « h ») dans le bloc partagé du lycée */
+  function stripHashes(v) {
+    try {
+      var d = JSON.parse(v), ch = false;
+      if (Array.isArray(d.USERS)) d.USERS.forEach(function (u) { if (u && u.h !== undefined) { delete u.h; ch = true; } });
+      return ch ? JSON.stringify(d) : v;
+    } catch (e) { return v; }
+  }
   function say(m) { try { toast(m); } catch (e) { alert(m); } }
   function managed(k) { return k.indexOf(DATA_PREFIX) === 0 || k === REG_KEY || KV_RE.test(k); }
   function isAdmin() { return !!(ctx && ctx.admin); }
@@ -36,7 +64,7 @@
 
   async function pushData(id, v) {
     if (!ctx || !id) return;
-    var r = await sb.from("etab_data").update({ data: JSON.parse(v) }).eq("etab_id", id);
+    var r = await sb.from("etab_data").update({ data: JSON.parse(stripHashes(v)) }).eq("etab_id", id);
     if (!r.error) return;
     if (/LIMITE_ELEVES/.test(r.error.message || "")) {
       say("Offre non activée : 5 élèves maximum. Activez l'offre pour en inscrire davantage.");
@@ -177,7 +205,7 @@
       known.etabs[e.id] = rowEtab(e);
       known.abo[e.id] = rowAbo(a);
       return { id: e.id, nom: e.nom, province: e.province, ville: e.ville, actif: e.actif, demo: e.demo,
-               serie: e.serie, formule: a.formule, createdAt: (e.created_at || "").slice(0, 10) };
+               serie: e.serie, code: e.code, formule: a.formule, createdAt: (e.created_at || "").slice(0, 10) };
     });
     var s0 = splitReg(reg);
     known.cfg = cfgStr(s0); known.prive = JSON.stringify(s0.prive);
@@ -226,6 +254,10 @@
     if (!p) return null;
     if (p.is_platform_admin && !p.etab_id) return enterAdmin(p);
 
+    if (p.actif === false) { await sb.auth.signOut(); throw new Error("Compte désactivé. Contactez la direction de votre établissement."); }
+    /* Mot de passe provisoire : aucune donnée n'est chargée (et le serveur les refuse de toute façon) */
+    if (p.doit_changer_mdp) { ctx = { profil: p, mustChange: true, admin: false }; return ctx; }
+
     var id = p.etab_id;
     var res = await Promise.all([
       sb.from("etablissements").select("*").eq("id", id).single(),
@@ -244,7 +276,7 @@
     kv.forEach(function (r) { cache[r.key] = r.value; });
 
     var reg = Object.assign({}, cfg.reglages || {}, {
-      etabs: [{ id: id, nom: e.nom, province: e.province, ville: e.ville, actif: e.actif, demo: e.demo, serie: e.serie,
+      etabs: [{ id: id, nom: e.nom, province: e.province, ville: e.ville, actif: e.actif, demo: e.demo, serie: e.serie, code: e.code,
                 formule: a.formule, createdAt: (e.created_at || "").slice(0, 10) }],
       lastEtab: id,
       fin: { abo: {}, tarif: cfg.tarifs || {}, contact: { depot: cfg.depot || "", appel: cfg.appel || "" } }
@@ -294,13 +326,59 @@
       if (known) { delete known.etabs[id]; delete known.abo[id]; }
     },
 
-    login: async function (tel, password) {
-      var r = await sb.auth.signInWithPassword({ email: phoneToEmail(tel), password: password });
-      if (r.error) throw new Error("Téléphone ou mot de passe incorrect");
+    /* x = téléphone (direction) OU identifiant préfixé (tous les autres) */
+    login: async function (x, password) {
+      var r = await sb.auth.signInWithPassword({ email: loginEmail(x), password: password });
+      if (r.error) {
+        if (/banned/i.test(r.error.message || "")) throw new Error("Compte désactivé. Contactez la direction de votre établissement.");
+        if (/fetch|network/i.test(r.error.message || "")) throw new Error("Connexion impossible : vérifiez votre réseau.");
+        throw new Error("Identifiant ou mot de passe incorrect");
+      }
       var c = await loadSession();
       if (!c) throw new Error("Compte non rattaché à un établissement");
       return c;
     },
+
+    /* Changement OBLIGATOIRE du mot de passe provisoire (puis chargement normal de la session) */
+    changerMdp: async function (nouveau) {
+      if (!ctx || !ctx.mustChange) throw new Error("Aucun changement de mot de passe requis");
+      if (String(nouveau || "").length < 8) throw new Error("Mot de passe : 8 caractères minimum");
+      var r = await sb.auth.updateUser({ password: nouveau });
+      if (r.error) throw new Error(/different|same/i.test(r.error.message || "") ? "Le nouveau mot de passe doit être différent du mot de passe provisoire" : (r.error.message || "Changement impossible"));
+      var x = await sb.rpc("mdp_change");
+      if (x.error) throw new Error(x.error.message);
+      var c = await loadSession();
+      if (!c || c.mustChange) throw new Error("Session non rechargée, reconnectez-vous");
+      return c;
+    },
+
+    code: function () { return ctx && ctx.etab ? ctx.etab.code : null; },
+    /* Aperçu du code pendant la saisie du nom du lycée (avant création) */
+    apercuCode: async function (nom) {
+      var r = await sb.rpc("apercu_code", { p_nom: nom });
+      return r.error ? null : r.data;
+    },
+
+    /* ---------- Gestion des comptes (Edge Function « gerer-comptes », direction seulement) ---------- */
+    listerComptes: async function () {
+      var r = await sb.rpc("lister_comptes");
+      if (r.error) throw new Error(r.error.message);
+      return r.data || [];
+    },
+    creerCompte: function (o) { return callFn(Object.assign({ action: "creer" }, o)); },
+    /* Création en lot, par morceaux de 50. onProgress(faits, total) facultatif. Renvoie la liste des résultats. */
+    creerLot: async function (liste, onProgress) {
+      var out = [];
+      for (var i = 0; i < liste.length; i += 50) {
+        var res = await callFn({ action: "creer_lot", comptes: liste.slice(i, i + 50) });
+        out = out.concat(res.resultats || []);
+        if (onProgress) onProgress(Math.min(i + 50, liste.length), liste.length);
+      }
+      return out;
+    },
+    reinitialiser: function (identifiant) { return callFn({ action: "reinitialiser", identifiant: identifiant }); },
+    desactiver: function (identifiant, actif) { return callFn({ action: "desactiver", identifiant: identifiant, actif: !!actif }); },
+    supprimerCompte: function (identifiant) { return callFn({ action: "supprimer", identifiant: identifiant }); },
 
     signup: async function (o) {
       var r = await sb.auth.signUp({ email: phoneToEmail(o.tel), password: o.password });
@@ -312,7 +390,7 @@
       });
       if (x.error) throw new Error(x.error.message);
       await loadSession();
-      return { id: ctx.etab.id, serie: ctx.etab.serie };
+      return { id: ctx.etab.id, serie: ctx.etab.serie, code: ctx.etab.code };
     },
 
     logout: async function () { await flushAll(); await sb.auth.signOut(); cache = {}; ctx = null; known = null; location.reload(); },

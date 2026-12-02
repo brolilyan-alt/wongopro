@@ -953,7 +953,7 @@ main.enter>*:nth-child(2){animation-delay:.04s}main.enter>*:nth-child(3){animati
 <div id="lg-panel-login">
 <h2>Connexion</h2>
 <p class="sub" id="lg-sub">Saisissez les identifiants de votre espace.</p>
-<label class="fld"><span>Téléphone ou identifiant</span><input id="lu" placeholder="Ex. 07 12 34 56" autocomplete="username"></label>
+<label class="fld"><span>Téléphone (direction) ou identifiant</span><input id="lu" placeholder="Ex. 07 12 34 56 ou bfnndong123" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
 <label class="fld"><span>Mot de passe</span><input id="lp" type="password" placeholder="Mot de passe ou code parent" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()"></label>
 <button class="btn" onclick="doLogin()">Se connecter</button>
 <div id="perr" class="bad" role="alert"></div>
@@ -1055,7 +1055,8 @@ main.enter>*:nth-child(2){animation-delay:.04s}main.enter>*:nth-child(3){animati
 <h2>Activer mon espace</h2>
 <p class="sub">Renseignez les informations de votre établissement. Vous serez le compte Direction.</p>
 <p class="mu" style="margin:-8px 0 14px;font-size:12.5px">Formule choisie : <b id="ce_formule_badge">PREMIUM</b> · <a href="#" onclick="ceBackFormule();return false;" style="color:inherit;border-bottom:1px dotted currentColor">changer</a></p>
-<label class="fld"><span>Nom de l'établissement</span><input id="ce_nom" placeholder="Ex. Lycée National de Libreville" autocomplete="organization"></label>
+<label class="fld"><span>Nom de l'établissement</span><input id="ce_nom" placeholder="Ex. Lycée National de Libreville" autocomplete="organization" oninput="wgpCodePreview()"></label>
+<div class="mu" style="margin:-6px 0 14px;font-size:12.5px">Code de l'établissement (préfixe de tous les identifiants, <b>définitif</b>) : <b id="ce_code_val" style="letter-spacing:2px;font-size:14px">—</b></div>
 <label class="fld"><span>Province</span><select id="ce_prov" onchange="onProvChange()"><option value="">— Choisir la province —</option></select></label>
 <label class="fld"><span>Ville</span><select id="ce_ville" onchange="onVilleChange()" disabled><option value="">— Choisir d'abord la province —</option></select></label>
 <label class="fld" id="ce_autre_box" hidden><span>Nom de la ville</span><input id="ce_ville_autre" placeholder="Saisissez le nom de la ville"></label>
@@ -1536,6 +1537,7 @@ const MENU={};Object.keys(RK).forEach(r=>MENU[r]=RK[r].map(k=>[k,TT[k]]));
 const RL={direction:"Direction",censeur:"Censeur",cp:"Conseiller pédagogique",surv:"Surveillant général",prof:"Enseignant",parent:"Parent"};
 const hash=s=>{let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}a=Math.imul(a^(a>>>16),2246822507)^Math.imul(b^(b>>>13),3266489909);b=Math.imul(b^(b>>>16),2246822507)^Math.imul(a^(a>>>13),3266489909);return(4294967296*(2097151&b)+(a>>>0)).toString(16)};
 const who=()=>role==="parent"?"parent "+me.id:(me&&me.id)||"?";
+function wgpCloudMode(){try{const c=window.WGPSupabase&&WGPSupabase.ctx();return !!(c&&!c.admin&&!c.mustChange)}catch(e){return false}}
 const log=(a,d)=>{AUD.unshift({ts:new Date().toLocaleString("fr-FR"),u:who(),a,d:d||""});if(AUD.length>500)AUD.length=500};
 const clean=t=>String(t==null?"":t).replace(/[<>&"`]/g,"").trim().slice(0,120);
 const today=()=>new Date().toISOString().slice(0,10);
@@ -2372,7 +2374,7 @@ const dfootSG=(code,f)=>{/* cachet du secrétaire + cachet du proviseur */
  const c=ETAB.sgCachet,g=ETAB.sgSign,
  sb=`<div style="text-align:center;min-width:180px"><div style="margin-top:6px;font-weight:700;text-decoration:underline">Le Secrétaire Général</div><div style="position:relative;display:inline-flex;align-items:center;justify-content:center;min-height:140px;margin:4px 0">${c?`<img src="${c}" alt="Cachet du secrétaire" style="height:140px;width:auto;max-width:220px;object-fit:contain">`:""}${g?`<img src="${g}" alt="Signature" style="height:56px;width:auto;max-width:160px;object-fit:contain;position:${c?"absolute":"static"};left:50%;top:50%;transform:${c?"translate(-50%,-50%)":"none"};mix-blend-mode:multiply">`:""}${!c&&!g?'<span style="color:#94a3b8;font-size:11px">[ Cachet &amp; signature ]</span>':""}</div><div style="font-weight:700">${ETAB.sgNom||"Secrétaire général"}</div></div>`;
  return h.slice(0,k)+sb+h.slice(k)};
-function ensureSG(){if(FX.sgSeed)return;FX.sgSeed=1;if(!USERS.some(u=>u.role==="sg"||u.id==="secretaire"))USERS.push({id:"secretaire",role:"sg",nom:"Secrétaire général",h:hash("1234")})}
+function ensureSG(){if(FX.sgSeed)return;FX.sgSeed=1;if(!wgpCloudMode()&&!USERS.some(u=>u.role==="sg"||u.id==="secretaire"))USERS.push({id:"secretaire",role:"sg",nom:"Secrétaire général",h:hash("1234")})}
 const sgOK=()=>role==="sg"||role==="direction";
 function sgImg(k,i,w,h){if(!sgOK())return;if(i.files[0])imgData(i.files[0],w,h,d=>{ETAB[k]=d;log("Image du secrétaire général",k);draw()},true)}
 function sgDel(k){if(!sgOK())return;ETAB[k]="";log("Image du secrétaire général retirée",k);draw()}
@@ -2496,8 +2498,8 @@ function oriLoad(d){d=d||{};ORI.D=d.D||{};ORI.Q=d.Q||{};ORI.R=d.R||[];ORI.F=d.F|
 const OTT={co_dash:"Tableau de bord",co_eleves:"Élèves",co_dossiers:"Dossiers d'orientation",co_quest:"Questionnaires d'intérêts",co_suivi:"Entretiens et suivi",co_forma:"Formations et métiers",co_rapports:"Rapports et statistiques"};
 TT.profil="Profil de l'apprenant";Object.assign(TT,OTT);RK.co=Object.keys(OTT);RK.co.splice(2,0,"profil");MENU.co=RK.co.map(k=>[k,TT[k]]);RL.co="Conseiller d'orientation";
 ["direction","censeur"].forEach(r=>{if(!RK[r].includes("profil")){RK[r].splice(RK[r].indexOf("eleves")+1,0,"profil");MENU[r]=RK[r].map(k=>[k,TT[k]])}});
-function ensureTchUsers(){TCH0.concat(TADD).filter(t=>!TOFF[t[0]]).forEach(t=>{if(!USERS.some(u=>u.id===t[0].toLowerCase()))USERS.push({id:t[0].toLowerCase(),role:"prof",tid:t[0],nom:t[1],h:hash("1234")})})}
-function ensureCO(){if(!USERS.some(u=>u.id==="co"))USERS.push({id:"co",role:"co",nom:"Conseiller d'orientation",h:hash("1234")})}
+function ensureTchUsers(){if(wgpCloudMode())return;TCH0.concat(TADD).filter(t=>!TOFF[t[0]]).forEach(t=>{if(!USERS.some(u=>u.id===t[0].toLowerCase()))USERS.push({id:t[0].toLowerCase(),role:"prof",tid:t[0],nom:t[1],h:hash("1234")})})}
+function ensureCO(){if(!wgpCloudMode()&&!USERS.some(u=>u.id==="co"))USERS.push({id:"co",role:"co",nom:"Conseiller d'orientation",h:hash("1234")})}
 
 /* ===== Espace fondateur ===== */
 const FOND={taux:2000,sem:4,tp:{},jourPaie:10,dep:[],vacPay:{},recExtra:[],paie:[],npaie:0};
@@ -2506,7 +2508,7 @@ FOND.taux=+FOND.taux>=0&&FOND.taux!==""?+FOND.taux:2000;FOND.sem=+FOND.sem>0?+FO
 if(!Array.isArray(FOND.adm)||!FOND.adm.length)FOND.adm=["Proviseur","Secrétaire général","Surveillant général","Censeur","Conseiller pédagogique","Conseiller d'orientation"].map(n=>({n,s:0}));
 else{["Proviseur","Secrétaire général","Surveillant général","Censeur"].forEach(n=>{if(!FOND.adm.some(x=>x.n===n))FOND.adm.push({n,s:0})})}
 FOND.mois=+FOND.mois>0?+FOND.mois:9;FOND.autres=+FOND.autres>=0?+FOND.autres:0;
-if(!USERS.some(u=>u.id==="fondateur"))USERS.push({id:"fondateur",role:"fond",nom:"Fondateur",h:hash("1234")})}
+if(!wgpCloudMode()&&!USERS.some(u=>u.id==="fondateur"))USERS.push({id:"fondateur",role:"fond",nom:"Fondateur",h:hash("1234")})}
 RL.fond="Fondateur";
 Object.assign(TT,{fo_dash:"Vue d'ensemble",fo_eff:"Effectif par classe",fo_res:"Résultats par trimestre",fo_rec:"Recette attendue",fo_vac:"Vacations des enseignants"});
 RK.fond=["fo_dash","fo_eff","fo_res","fo_rec","fo_vac"];MENU.fond=RK.fond.map(k=>[k,TT[k]]);
@@ -3785,7 +3787,7 @@ function wzGen(){if(sel.wzDirty)wzAuto2(true);genEDT();toast(UNP?UNP+" h non pla
 // ======== Nombre d'enseignants par matière : ajouter, renommer, retirer ========
 const wzDn=c=>(DEPS.find(d=>d[0]===c)||[0,c])[1];
 function wzNew(c,name){const id="T"+String(TCH0.concat(TADD).reduce((a,t)=>Math.max(a,+t[0].slice(1)||0),15)+1).padStart(2,"0");TADD.push([id,name,c]);USERS.push({id:id.toLowerCase(),role:"prof",tid:id,nom:name,h:hash("1234")});log("Enseignant ajouté",name+" ("+c+")");return id}
-function wzTAdd(c){wzSave3();const n=clean(($("w3a_"+c)||{value:""}).value)||"Nouvel enseignant "+wzDn(c)+" "+(TADD.filter(t=>t[2]===c).length+1);wzNew(c,n);ro(ASGP,{});rebuild();sel.wzDirty=true;Store.save();toast(n+" ajouté (compte créé, mot de passe 1234)");draw()}
+function wzTAdd(c){wzSave3();const n=clean(($("w3a_"+c)||{value:""}).value)||"Nouvel enseignant "+wzDn(c)+" "+(TADD.filter(t=>t[2]===c).length+1);wzNew(c,n);ro(ASGP,{});rebuild();sel.wzDirty=true;Store.save();toast(n+" ajouté ("+wgpTchMsg()+")");draw()}
 function wzFix(c,k){for(let i=0;i<k;i++){const nm=clean(prompt("Nom de l'enseignant n°"+(i+1)+" en "+wzDn(c)+" (laissez vide pour le saisir plus tard)")||"");wzNew(c,nm||"Nouvel enseignant "+wzDn(c)+" "+(TADD.filter(t=>t[2]===c).length+1))}rebuild();wzAuto2(true);Store.save();toast(k+" enseignant(s) ajouté(s) en "+wzDn(c)+" : pensez à saisir leur nom à l'étape 2");draw()}
 function wzTDel(id){const t=TCH.find(x=>x[0]===id);if(!t||!confirm("Retirer "+t[1]+" ? Son compte sera supprimé et ses classes seront réparties entre les autres enseignants."))return;wzSave3();
  const i=TADD.findIndex(x=>x[0]===id);if(i>=0)TADD.splice(i,1);else TOFF[id]=true;for(let k=USERS.length-1;k>=0;k--)if(USERS[k].tid===id)USERS.splice(k,1);[TQ,TCYC,TEXAM,UNAV,TOK,TXCL,TSEL].forEach(o=>delete o[id]);
@@ -3976,7 +3978,7 @@ function tCell(id,nm){tMig(id);const A=(TOK[id]&&TOK[id].length)?TOK[id]:CL.slic
   const hid=CL.map((c,i)=>`<input type="checkbox" id="w3k_${id}_${i}" ${A.includes(c)?"checked":""} tabindex="-1" aria-hidden="true">`).join("");
   return`<div>${pick}</div><div class="mu" id="w3m_${id}" style="margin-top:3px">${n===CL.length?"Toutes les classes":n+" classe"+(n>1?"s":"")+" autorisée"+(n>1?"s":"")}</div><details style="margin-top:3px"><summary class="mu" style="cursor:pointer">Préciser les niveaux</summary><div style="margin-top:4px">${lv}</div></details><div style="display:none">${hid}</div>`}
 function wzAddT(){return`<div class="card" style="margin:10px 0"><b>Ajouter un enseignant</b><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;align-items:center"><input id="w3n_new" placeholder="Nom de l'enseignant" style="width:200px" aria-label="Nom du nouvel enseignant"><select id="w3d_new" aria-label="Matière du nouvel enseignant">${DEPS.filter(([c])=>dpSub(c)).map(([c,n])=>`<option value="${c}">${n}</option>`).join("")}</select><button class="btn" onclick="wzAddTGo()">Ajouter</button></div></div>`}
-function wzAddTGo(){const c=$("w3d_new").value,n=clean($("w3n_new").value);wzSave3();const nm=n||"Nouvel enseignant "+wzDn(c)+" "+(TADD.filter(t=>t[2]===c).length+1);wzNew(c,nm);ro(ASGP,{});rebuild();wzRepApply(false);sel.wzDirty=true;Store.save();toast(nm+" ajouté (compte créé, mot de passe 1234)");draw()}
+function wzAddTGo(){const c=$("w3d_new").value,n=clean($("w3n_new").value);wzSave3();const nm=n||"Nouvel enseignant "+wzDn(c)+" "+(TADD.filter(t=>t[2]===c).length+1);wzNew(c,nm);ro(ASGP,{});rebuild();wzRepApply(false);sel.wzDirty=true;Store.save();toast(nm+" ajouté ("+wgpTchMsg()+")");draw()}
 
 /* ===== Remise à zéro (élèves, enseignants, classes) ===== */
 function zeroAll(silent){
@@ -4734,30 +4736,37 @@ function wgpNormTel(t){let d=String(t||"").replace(/\D/g,"").replace(/^00/,"");i
 function wgpIsPhone(t){const x=String(t||"").trim();return /^[+\d\s().-]+$/.test(x)&&x.replace(/\D/g,"").length>=7}
 function wgpPostLoad(){
   [monoNotes,evNorm,purgeEv,ensureCO,ensureFond,migSes,migEsp,ensureTchUsers,edtNorm,syncPL].forEach(f=>{try{f()}catch(e){}});
+  try{wgpCloudClean()}catch(e){}
   try{ETAB.cens1=ETAB.cens1||"";ETAB.cens2=ETAB.cens2||"";ETAB.mail=ETAB.mail||""}catch(e){}
   try{if(CL.some(c=>!(c in ROOM)))assignRooms()}catch(e){}
 }
 function wgpEnterCloud(c){
   const pe=$("perr");
   if(c.admin){if(pe)pe.textContent="";platEnter();return}
+  if(c.mustChange){if(pe)pe.textContent="";wgpShowChangePw(c);return}
   try{loadRegistry()}catch(e){}
   if(!loadEtab(c.etab.id)){if(pe)pe.textContent="Espace vide ou illisible. Contactez l'administrateur.";return}
   wgpPostLoad();
-  const us=USERS.find(x=>x.role==="direction"&&x.id===c.profil.identifiant)||USERS.find(x=>x.role==="direction");
-  if(!us){if(pe)pe.textContent="Compte direction introuvable dans l'espace";return}
-  role=us.role;me=us;REGISTRY.lastEtab=c.etab.id;
+  const pf=c.profil||{};
+  let us=USERS.find(x=>x.id===pf.identifiant);
+  if(!us&&pf.role==="direction")us=USERS.find(x=>x.role==="direction");
+  if(!us&&pf.lien_type==="enseignant")us=USERS.find(x=>x.role==="prof"&&x.tid===pf.lien_id);
+  if(!us&&pf.role!=="direction"&&pf.role!=="eleve"&&pf.role!=="parent")us={id:pf.identifiant,role:pf.role,nom:pf.nom||pf.identifiant,tid:pf.lien_id||undefined};   // profil serveur = référence
+  if(!us){if(pe)pe.textContent="Compte introuvable dans l'espace. Contactez la direction.";try{WGPSupabase.logout()}catch(e){}return}
+  role=pf.role||us.role;me=us;REGISTRY.lastEtab=c.etab.id;
   try{log("Connexion","")}catch(e){}
   login();
+  try{wgpFicheBar()}catch(e){}
 }
 async function doLogin(){
   const u0=(($("lu")||{}).value||"").trim(),p=(($("lp")||{}).value)||"",pe=$("perr");
   if(!window.WGPSupabase)return doLoginLocal();
   if(Date.now()<lock){pe.textContent="Trop d'essais : patientez 30 s";return}
-  if(!u0||!p){pe.textContent="Saisissez téléphone et mot de passe";return}
-  if(!wgpIsPhone(u0)){pe.textContent="Entrez le numéro de téléphone de la direction. Les comptes du personnel et des parents arrivent bientôt.";return}
+  if(!u0||!p){pe.textContent="Saisissez votre identifiant (ou téléphone) et votre mot de passe";return}
+  if(/^wgp-?\d+$/i.test(u0)){pe.textContent="L'accès des parents sera disponible prochainement.";return}
   pe.textContent="Connexion…";
-  try{const c=await WGPSupabase.login(wgpNormTel(u0),p);tries=0;pe.textContent="";wgpEnterCloud(c)}
-  catch(e){if(++tries>=5){lock=Date.now()+30000;tries=0}pe.textContent=(e&&e.message)||"Téléphone ou mot de passe incorrect"}
+  try{const c=await WGPSupabase.login(wgpIsPhone(u0)?wgpNormTel(u0):u0,p);tries=0;pe.textContent="";wgpEnterCloud(c)}
+  catch(e){if(++tries>=5){lock=Date.now()+30000;tries=0}pe.textContent=(e&&e.message)||"Identifiant ou mot de passe incorrect"}
 }
 async function doCreateEtab(){
   const g=id=>(($(id)||{}).value||""),err=$("cerr");
@@ -4779,7 +4788,7 @@ async function doCreateEtab(){
   currentEtabId=r.id;
   resetBusinessData();
   ETAB.nom=nom;ETAB.province=province;ETAB.ville=ville||"";ETAB.chef=resp||"Le Proviseur";
-  USERS.length=0;USERS.push({id:tel,role:"direction",nom:resp||"Direction",h:hash(p1)});
+  USERS.length=0;USERS.push({id:tel,role:"direction",nom:resp||"Direction"});
   try{ensureFond()}catch(e){}
   try{ensureCO()}catch(e){}
   try{autoDiv()}catch(e){}
@@ -4787,7 +4796,7 @@ async function doCreateEtab(){
   Store.save();WGPSupabase.flush();
   role="direction";me=USERS[0];
   try{log("Création d'établissement",nom)}catch(e){}
-  try{toast("Espace créé — bienvenue. N° de série : "+(r.serie||""))}catch(e){}
+  try{toast("Espace créé — bienvenue. N° de série : "+(r.serie||"")+(r.code?" · Code du lycée : "+r.code:""))}catch(e){}
   try{if(typeof rolesApply==="function")rolesApply()}catch(e){}
   try{login()}catch(e){console.error(e);err.textContent="Espace créé mais affichage impossible : "+(e&&e.message||e)}
 }
@@ -6107,4 +6116,242 @@ setInterval(banner,1500);
 })();
 
 </script>
+<script id="wgp-comptes">
+/* =====================================================================
+   WonGoPro · comptes de connexion avec identifiant préfixé (code du lycée)
+   Mots de passe provisoires : générés par le serveur, affichés UNE fois (fiche imprimable),
+   jamais écrits dans le bloc de données du lycée.
+   ===================================================================== */
+var WGP_FICHES=[];            // fiches à imprimer : en mémoire uniquement
+var wgpPF=null,wgpPFbusy=false;   // comptes du serveur (écran « Comptes »)
+var WGP_ELEVES_LOGIN=false;   // PHASE 2 : mettre true seulement quand la lecture limitée aux élèves est prête
+const wgpEsc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function wgpCode(){try{return WGPSupabase.code()||""}catch(e){return ""}}
+function wgpIsDir(){try{const c=WGPSupabase.ctx();return !!(c&&c.profil&&c.profil.role==="direction")}catch(e){return false}}
+function wgpRoleLabel(r){return r==="prof"?"Enseignant":r==="eleve"?"Élève":(RL[r]||r)}
+function wgpTchMsg(){return wgpCloudMode()?"compte de connexion créé automatiquement : fiche à imprimer":"compte créé, mot de passe 1234"}
+
+/* ---- nettoyage : plus aucun condensé de mot de passe dans les données du lycée ---- */
+function wgpCloudClean(){
+  if(!wgpCloudMode())return;
+  let ch=false;USERS.forEach(u=>{if(u.h!==undefined){delete u.h;ch=true}});
+  if(ch&&wgpIsDir()){try{Store.save()}catch(e){}}
+}
+
+/* ---- changement de mot de passe obligatoire (1ʳᵉ connexion / après réinitialisation) ---- */
+function wgpShowChangePw(c){
+  let m=document.getElementById("wgp-pw");if(m)m.remove();
+  m=document.createElement("div");m.id="wgp-pw";
+  m.setAttribute("style","position:fixed;inset:0;z-index:100000;background:rgba(5,12,30,.85);display:flex;align-items:center;justify-content:center;padding:16px");
+  m.innerHTML='<div style="background:#fff;color:#111;border-radius:14px;max-width:420px;width:100%;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.45)">'
+   +'<h2 style="margin:0 0 6px">Choisissez votre mot de passe</h2>'
+   +'<p style="margin:0 0 14px;font-size:13.5px;color:#555">Bonjour '+wgpEsc((c.profil&&c.profil.nom)||"")+'. Votre mot de passe actuel est provisoire : choisissez-en un nouveau pour continuer (8 caractères minimum).</p>'
+   +'<input id="wgp-pw1" type="password" placeholder="Nouveau mot de passe" autocomplete="new-password" style="width:100%;padding:10px;margin-bottom:8px;box-sizing:border-box">'
+   +'<input id="wgp-pw2" type="password" placeholder="Confirmer le mot de passe" autocomplete="new-password" style="width:100%;padding:10px;margin-bottom:8px;box-sizing:border-box" onkeydown="if(event.key===\'Enter\')wgpDoChangePw()">'
+   +'<div id="wgp-pwerr" style="color:#b3261e;min-height:20px;font-size:13px" role="alert"></div>'
+   +'<button class="btn" onclick="wgpDoChangePw()" style="width:100%">Enregistrer et continuer</button>'
+   +'<p style="margin:10px 0 0;text-align:center"><a href="#" onclick="WGPSupabase.logout();return false" style="font-size:12.5px;color:#666">Annuler et se déconnecter</a></p></div>';
+  document.body.appendChild(m);
+  setTimeout(()=>{const i=document.getElementById("wgp-pw1");if(i)i.focus()},50);
+}
+async function wgpDoChangePw(){
+  const a=document.getElementById("wgp-pw1").value,b=document.getElementById("wgp-pw2").value,e=document.getElementById("wgp-pwerr");
+  if(a.length<8){e.textContent="8 caractères minimum";return}
+  if(a!==b){e.textContent="Les deux mots de passe ne correspondent pas";return}
+  e.textContent="Enregistrement…";
+  try{
+    const c=await WGPSupabase.changerMdp(a);
+    const m=document.getElementById("wgp-pw");if(m)m.remove();
+    const lp=document.getElementById("lp");if(lp)lp.value="";
+    wgpEnterCloud(c);
+  }catch(x){e.textContent=(x&&x.message)||"Changement impossible"}
+}
+
+/* ---- aperçu du code du lycée pendant la saisie du nom (création de l'espace) ---- */
+let wgpCpT=null;
+function wgpCodePreview(){
+  clearTimeout(wgpCpT);
+  const v=document.getElementById("ce_code_val");if(!v)return;
+  const nom=clean((document.getElementById("ce_nom")||{}).value||"");
+  if(nom.length<3){v.textContent="—";return}
+  wgpCpT=setTimeout(async()=>{try{const c=await WGPSupabase.apercuCode(nom);v.textContent=c?String(c):"—"}catch(e){}},400);
+}
+
+/* ---- fiches de connexion (impression → PDF) ---- */
+function wgpFichePrint(list){
+  list=list||WGP_FICHES;
+  if(!list.length){toast("Aucune fiche à imprimer");return}
+  const lyc=(typeof ETAB!=="undefined"&&ETAB.nom)||"",code=wgpCode(),groups={};
+  list.forEach(f=>{(groups[f.grp||"Comptes"]=groups[f.grp||"Comptes"]||[]).push(f)});
+  const body=Object.keys(groups).map(g=>'<section><h2>'+wgpEsc(g)+' · '+groups[g].length+' fiche(s)</h2><div class="g">'
+    +groups[g].map(f=>'<div class="f"><div class="t">'+wgpEsc(lyc)+'</div><div class="s">Code de l\u2019établissement : <b>'+wgpEsc(code)+'</b></div>'
+      +'<h3>'+wgpEsc(f.type||"")+' · '+wgpEsc(f.nom||"")+'</h3>'
+      +'<table><tr><td>Identifiant</td><td><b>'+wgpEsc(f.ident)+'</b></td></tr><tr><td>Mot de passe provisoire</td><td><b class="m">'+wgpEsc(f.mdp)+'</b></td></tr></table>'
+      +'<p>Connectez-vous sur WonGoPro avec cet identifiant. Vous choisirez un nouveau mot de passe dès la première connexion. Ne le communiquez à personne.</p></div>').join("")
+    +'</div></section>').join("");
+  const w=window.open("","_blank");
+  if(!w){toast("Autorisez les fenêtres pop-up pour imprimer les fiches");return}
+  w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Fiches de connexion · '+wgpEsc(lyc)+'</title><style>'
+   +'body{font:12px/1.4 system-ui,Segoe UI,Roboto,sans-serif;color:#111;margin:0;padding:8mm}section{page-break-after:always}section:last-child{page-break-after:auto}'
+   +'h2{font-size:15px;margin:0 0 8px;border-bottom:2px solid #0d2250;padding-bottom:4px;color:#0d2250}.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}'
+   +'.f{border:1px dashed #666;border-radius:6px;padding:9px;break-inside:avoid}.t{font-weight:700;color:#0d2250}.s{font-size:11px;color:#444;margin-bottom:4px}h3{font-size:12.5px;margin:4px 0 6px}'
+   +'table{border-collapse:collapse;width:100%}td{border:1px solid #bbb;padding:4px 6px}td:first-child{width:40%;background:#f3f3f3}.m{font:700 15px/1 ui-monospace,Consolas,monospace;letter-spacing:1px}'
+   +'p{font-size:10.5px;color:#444;margin:6px 0 0}</style></head><body>'+body+'<script>onload=()=>{print()}<\/script></body></html>');
+  w.document.close();
+}
+function wgpFicheBar(){
+  let b=document.getElementById("wgp-fiche-bar");
+  if(!WGP_FICHES.length||!wgpCloudMode()){if(b)b.remove();return}
+  if(!b){b=document.createElement("div");b.id="wgp-fiche-bar";
+    b.setAttribute("style","position:fixed;left:14px;bottom:14px;z-index:9001;background:#0d2250;color:#fff;border-radius:14px;padding:10px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 8px 24px rgba(0,0,0,.3);font-size:13px;max-width:calc(100vw - 28px);flex-wrap:wrap");
+    document.body.appendChild(b)}
+  b.innerHTML='<span>🔑 '+WGP_FICHES.length+' fiche(s) de connexion à imprimer</span><button class="btn" style="background:#d4af37;color:#0d2250;font-weight:700" onclick="wgpFichePrint()">Imprimer (PDF)</button><button class="btn g" onclick="wgpFicheClear()">Terminé</button>';
+}
+function wgpFicheClear(){
+  if(!confirm("Les mots de passe provisoires ne pourront plus être réaffichés (vous pourrez toujours en générer un nouveau avec « Réinitialiser »). Continuer ?"))return;
+  WGP_FICHES.length=0;wgpFicheBar();
+}
+function wgpCredModal(list){
+  let m=document.getElementById("wgp-cred");if(m)m.remove();
+  m=document.createElement("div");m.id="wgp-cred";
+  m.setAttribute("style","position:fixed;inset:0;z-index:100000;background:rgba(5,12,30,.75);display:flex;align-items:center;justify-content:center;padding:16px");
+  window.__wgpCred=list;
+  m.innerHTML='<div style="background:#fff;color:#111;border-radius:14px;max-width:460px;width:100%;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.45)"><h3 style="margin:0 0 6px">Fiche de connexion</h3>'
+   +'<p style="margin:0 0 10px;font-size:13px;color:#555">Notez ou imprimez ces informations maintenant : le mot de passe provisoire ne sera plus affiché ensuite.</p>'
+   +list.map(f=>'<div style="border:1px solid #ccc;border-radius:8px;padding:10px;margin-bottom:8px"><div style="font-size:12.5px;color:#555">'+wgpEsc(f.type)+' · '+wgpEsc(f.nom)+'</div>'
+     +'<div>Identifiant : <b>'+wgpEsc(f.ident)+'</b></div><div>Mot de passe provisoire : <b style="font:700 16px ui-monospace,Consolas,monospace;letter-spacing:1px">'+wgpEsc(f.mdp)+'</b></div></div>').join("")
+   +'<div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn g" onclick="document.getElementById(\'wgp-cred\').remove()">Fermer</button><button class="btn" onclick="wgpFichePrint(window.__wgpCred)">Imprimer (PDF)</button></div></div>';
+  document.body.appendChild(m);
+}
+
+/* ---- création AUTOMATIQUE : enseignants (et élèves en phase 2) ---- */
+let wgpAutoT=null,wgpAutoBusy=false;
+function wgpAutoSoon(){if(!wgpCloudMode()||!wgpIsDir())return;clearTimeout(wgpAutoT);wgpAutoT=setTimeout(wgpAutoAll,1500)}
+function wgpTchReal(t){const n=String(t[1]||"");return !!n&&!/^Poste vacant/i.test(n)&&!/^Nouvel enseignant/i.test(n)}
+function wgpMissing(){
+  const l=[];
+  TCH.filter(wgpTchReal).forEach(t=>{if(!USERS.some(u=>u.tid===t[0]&&u.cloud))l.push({lien_type:"enseignant",lien_id:t[0],nom:t[1],grp:"Enseignants",type:"Enseignant"})});
+  if(WGP_ELEVES_LOGIN)ST.filter(s=>s.actif&&!USERS.some(u=>u.sid===s.id&&u.cloud)).forEach(s=>l.push({lien_type:"eleve",lien_id:s.id,nom:((s.nom||"")+" "+(s.prenom||"")).trim(),grp:s.classe||"Élèves",type:"Élève"}));
+  return l;
+}
+async function wgpAutoAll(){
+  if(!wgpCloudMode()||!wgpIsDir()||wgpAutoBusy)return;
+  const miss=wgpMissing();if(!miss.length)return;
+  wgpAutoBusy=true;
+  try{
+    const res=await WGPSupabase.creerLot(miss.map(m=>({lien_type:m.lien_type,lien_id:m.lien_id,nom:m.nom})));
+    let ok=0,ko=0,first="";
+    res.forEach(r=>{
+      const m=miss.find(x=>x.lien_id===r.lien_id);
+      if(!r.ok||!m){ko++;if(!first)first=r.erreur||"";return}
+      for(let k=USERS.length-1;k>=0;k--)if(m.lien_type==="enseignant"?USERS[k].tid===m.lien_id:USERS[k].sid===m.lien_id)USERS.splice(k,1);
+      USERS.push(m.lien_type==="enseignant"?{id:r.identifiant,role:"prof",tid:m.lien_id,nom:m.nom,cloud:1}:{id:r.identifiant,role:"eleve",sid:m.lien_id,nom:m.nom,cloud:1});
+      if(r.mdp)WGP_FICHES.push({ident:r.identifiant,mdp:r.mdp,nom:m.nom,type:m.type,grp:m.grp});
+      ok++;
+    });
+    if(ok){try{log("Comptes créés",ok+" compte(s) automatique(s)")}catch(e){}Store.save()}
+    wgpPF=null;wgpFicheBar();
+    toast(ok?(ok+" compte(s) créé(s) : imprimez les fiches de connexion"+(ko?" · "+ko+" échec(s) : "+first:"")):("Création des comptes impossible : "+first));
+    if(role)draw();
+  }catch(e){toast("Comptes : "+((e&&e.message)||"échec"))}
+  finally{wgpAutoBusy=false}
+}
+
+/* ---- écran « Comptes » (espace connecté au serveur) ---- */
+async function wgpLoadPF(){
+  if(wgpPFbusy)return;wgpPFbusy=true;
+  try{wgpPF=await WGPSupabase.listerComptes()}catch(e){wgpPF=[];toast("Liste des comptes : "+((e&&e.message)||"erreur"))}
+  wgpPFbusy=false;if(role&&view==="users")draw();
+}
+async function wgpAcCreer(){
+  const s=String(($("nu_suf")||{}).value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
+  const nom=clean(($("nu_n")||{}).value||""),r=($("nu_r")||{}).value;
+  if(s.length<2||s.length>20){toast("Identifiant : 2 à 20 caractères (lettres et chiffres, sans accent ni espace)");return}
+  if(!nom){toast("Indiquez le nom de la personne");return}
+  if(r==="rs"&&(wgpPF||[]).some(a=>a.role==="rs")){toast("Un RS est déjà nommé : supprimez d'abord son compte");return}
+  try{
+    const x=await WGPSupabase.creerCompte({role:r,suffixe:s,nom:nom});
+    for(let k=USERS.length-1;k>=0;k--)if(USERS[k].id===x.identifiant)USERS.splice(k,1);
+    USERS.push({id:x.identifiant,role:r,nom:nom,cloud:1});
+    try{log("Compte créé",x.identifiant+(r==="rs"?" (RS)":""))}catch(e){}Store.save();
+    const f={ident:x.identifiant,mdp:x.mdp,nom:nom,type:wgpRoleLabel(r),grp:"Personnel"};
+    WGP_FICHES.push(f);wgpPF=null;wgpFicheBar();wgpCredModal([f]);draw();
+  }catch(e){toast((e&&e.message)||"Création impossible")}
+}
+async function wgpAcReset(i){
+  const a=(wgpPF||[])[i];if(!a||!confirm("Générer un nouveau mot de passe provisoire pour "+a.identifiant+" ?"))return;
+  try{
+    const r=await WGPSupabase.reinitialiser(a.identifiant);
+    try{log("Mot de passe réinitialisé",a.identifiant)}catch(e){}Store.save();
+    const f={ident:r.identifiant,mdp:r.mdp,nom:r.nom||a.nom,type:wgpRoleLabel(a.role),grp:"Réinitialisations"};
+    WGP_FICHES.push(f);wgpPF=null;wgpFicheBar();wgpCredModal([f]);draw();
+  }catch(e){toast((e&&e.message)||"Réinitialisation impossible")}
+}
+async function wgpAcToggle(i){
+  const a=(wgpPF||[])[i];if(!a)return;const act=!a.actif;
+  if(!act&&!confirm("Désactiver le compte "+a.identifiant+" ? Cette personne ne pourra plus se connecter."))return;
+  try{await WGPSupabase.desactiver(a.identifiant,act);try{log(act?"Compte réactivé":"Compte désactivé",a.identifiant)}catch(e){}Store.save();wgpPF=null;toast(act?"Compte réactivé":"Compte désactivé");draw()}
+  catch(e){toast((e&&e.message)||"Action impossible")}
+}
+async function wgpAcDel(i){
+  const a=(wgpPF||[])[i];if(!a||!confirm("Supprimer définitivement le compte "+a.identifiant+" ?"))return;
+  try{
+    await WGPSupabase.supprimerCompte(a.identifiant);
+    for(let k=USERS.length-1;k>=0;k--)if(USERS[k].id===a.identifiant)USERS.splice(k,1);
+    try{log("Compte supprimé",a.identifiant)}catch(e){}Store.save();wgpPF=null;toast("Compte supprimé");draw();
+  }catch(e){toast((e&&e.message)||"Suppression impossible")}
+}
+function wgpAcLocalDel(i){
+  const u=USERS[i];if(!u||u.cloud||u.role==="direction")return;
+  USERS.splice(i,1);try{log("Ancien compte local retiré",u.id)}catch(e){}Store.save();draw();
+}
+function wgpAcMissingGo(){wgpAutoBusy=false;wgpAutoAll()}
+
+const _wgpVUsers=VIEWS.users;
+VIEWS.users=function(){
+  if(!wgpCloudMode())return _wgpVUsers();
+  const code=wgpCode();
+  if(wgpPF===null){wgpLoadPF();return '<div class="card"><h3>Comptes</h3><p class="mu">Chargement des comptes…</p></div>'}
+  const miss=wgpMissing(),ids=new Set(wgpPF.map(a=>String(a.identifiant||"").toLowerCase()));
+  const rolesBase=["censeur","cp","surv","co","fond","eco","sg","rs"].concat(typeof customRoleIds==="function"?customRoleIds():[]);
+  const lab=a=>!a.actif?'<span class="bad">Désactivé</span>':a.doit_changer_mdp?'<span class="mu">1ʳᵉ connexion en attente</span>':'<span class="good">Actif</span>';
+  const rows=wgpPF.map((a,i)=>{
+    const prot=a.role==="direction",own=me&&a.identifiant===me.id;
+    return '<tr><td><b>'+wgpEsc(a.identifiant)+'</b></td><td>'+wgpEsc(a.nom)+'</td><td>'+wgpEsc(wgpRoleLabel(a.role))+'</td><td>'+lab(a)+'</td><td>'
+     +(prot||own?'<span class="mu">—</span>':'<button class="btn g" onclick="wgpAcReset('+i+')">Mot de passe</button> <button class="btn g" onclick="wgpAcToggle('+i+')">'+(a.actif?"Désactiver":"Réactiver")+'</button>'
+       +(a.lien_type?'':' <button class="btn g" onclick="wgpAcDel('+i+')">Supprimer</button>'))+'</td></tr>'}).join("");
+  const locaux=USERS.map((u,i)=>({u,i})).filter(x=>!x.u.cloud&&x.u.role!=="direction"&&!ids.has(String(x.u.id).toLowerCase()));
+  return '<div class="card"><h3>Comptes de connexion</h3>'
+   +'<p>Code de l\u2019établissement : <b style="font-size:18px;letter-spacing:2px">'+wgpEsc(code)+'</b> <span class="mu">(lecture seule, définitif). Tous les identifiants commencent par ce code.</span></p>'
+   +'<div class="tw"><table><tr><th>Identifiant</th><th>Nom</th><th>Rôle</th><th>État</th><th></th></tr>'+rows+'</table></div>'
+   +'<p class="mu">Les comptes enseignants se créent automatiquement avec la liste des enseignants et ne se suppriment qu\u2019en retirant l\u2019enseignant (vous pouvez les désactiver ici).</p></div>'
+   +'<div class="card"><h3>Nouveau compte du personnel</h3>'
+   +'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
+   +'<span style="display:inline-flex;align-items:stretch"><span style="padding:8px 10px;background:#e8ecf5;border:1px solid #b8c1d8;border-radius:6px 0 0 6px;font-weight:700;letter-spacing:1px">'+wgpEsc(code)+'</span>'
+   +'<input id="nu_suf" placeholder="ndong123" autocapitalize="none" spellcheck="false" style="border-radius:0 6px 6px 0;width:150px"></span>'
+   +'<input id="nu_n" placeholder="Nom et prénom"> <select id="nu_r">'+rolesBase.map(r=>'<option value="'+wgpEsc(r)+'">'+wgpEsc(RL[r]||r)+'</option>').join("")+'</select>'
+   +'<button class="btn" onclick="wgpAcCreer()">Créer</button></div>'
+   +'<p class="mu">Un mot de passe provisoire est généré : il s\u2019affiche une seule fois sur une fiche imprimable. La personne devra le changer à sa première connexion.</p></div>'
+   +(miss.length?'<div class="card"><h3>Comptes manquants</h3><p>'+miss.length+' personne(s) n\u2019ont pas encore de compte de connexion.</p><button class="btn" onclick="wgpAcMissingGo()">Créer les comptes manquants</button></div>':'')
+   +(WGP_FICHES.length?'<div class="card"><h3>Fiches de connexion</h3><p>'+WGP_FICHES.length+' fiche(s) en attente d\u2019impression.</p><button class="btn" onclick="wgpFichePrint()">🖨️ Imprimer (PDF)</button> <button class="btn g" onclick="wgpFicheClear()">Terminé</button></div>':'')
+   +(locaux.length?'<div class="card"><h3>Anciens comptes sans connexion</h3><p class="mu">Ces comptes existent seulement dans les données locales et ne peuvent pas se connecter. Vous pouvez les retirer.</p>'
+     +'<div class="tw"><table><tr><th>Identifiant</th><th>Nom</th><th>Rôle</th><th></th></tr>'+locaux.map(x=>'<tr><td>'+wgpEsc(x.u.id)+'</td><td>'+wgpEsc(x.u.nom)+'</td><td>'+wgpEsc(wgpRoleLabel(x.u.role))+'</td><td><button class="btn g" onclick="wgpAcLocalDel('+x.i+')">Retirer</button></td></tr>').join("")+'</table></div></div>':'')
+   +'<div class="card"><h3>Droits d\'accès par rôle</h3>'+Object.keys(RK).map(r=>'<div style="margin:6px 0"><b>'+wgpEsc(RL[r]||r)+'</b> : <span class="mu">'+wgpEsc((RK[r]||[]).map(k=>TT[k]||k).join(", "))+'</span></div>').join("")+'</div>';
+};
+
+/* ---- accroches : ajout / renommage / retrait d'enseignant, inscription d'élève ---- */
+(function(){
+  const _new=wzNew;wzNew=function(c,name){const id=_new(c,name);if(wgpCloudMode()){USERS.forEach(u=>{if(u.tid===id)delete u.h});wgpAutoSoon()}return id};
+  const _ren=wzRen;wzRen=function(){const r=_ren.apply(this,arguments);wgpAutoSoon();return r};
+  const _sv=wzSave3;wzSave3=function(){const r=_sv.apply(this,arguments);wgpAutoSoon();return r};
+  const _del=wzTDel;wzTDel=function(id){
+    const u=wgpCloudMode()?USERS.find(x=>x.tid===id&&x.cloud):null;
+    const r=_del.apply(this,arguments);
+    if(u&&!USERS.some(x=>x.tid===id)){WGPSupabase.supprimerCompte(u.id).then(()=>{wgpPF=null}).catch(e=>toast("Compte "+u.id+" non supprimé : "+((e&&e.message)||"erreur")))}
+    return r;
+  };
+  const _ns=newStudent;newStudent=function(){const s=_ns.apply(this,arguments);if(s&&WGP_ELEVES_LOGIN&&wgpCloudMode())wgpAutoSoon();return s};
+})();
+</script>
+
 </body></html>
