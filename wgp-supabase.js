@@ -272,6 +272,8 @@
     if (p.actif === false) { await sb.auth.signOut(); throw new Error("Compte désactivé. Contactez la direction de votre établissement."); }
     /* Mot de passe provisoire : aucune donnée n'est chargée (et le serveur les refuse de toute façon) */
     if (p.doit_changer_mdp) { ctx = { profil: p, mustChange: true, admin: false }; return ctx; }
+    /* Compte parent : jamais le bloc de données du lycée, seulement mon_espace() */
+    if (p.role === "parent") { ctx = { profil: p, parent: true, admin: false }; return ctx; }
 
     var id = p.etab_id;
     var res = await Promise.all([
@@ -368,6 +370,11 @@
     },
 
     code: function () { return ctx && ctx.etab ? ctx.etab.code : null; },
+    monEspace: async function () {
+      var r = await sb.rpc("mon_espace");
+      if (r.error) throw new Error(r.error.message);
+      return r.data;
+    },
     /* Aperçu du code pendant la saisie du nom du lycée (avant création) */
     apercuCode: async function (nom) {
       var r = await sb.rpc("apercu_code", { p_nom: nom });
