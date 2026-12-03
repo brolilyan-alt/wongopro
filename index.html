@@ -1130,7 +1130,7 @@ const coefEnsure=()=>CKEYS().forEach(cfOf);
 function subLoad(d){(d.SUBX||[]).forEach(([n,h,code])=>{if(!SUB.some(x=>x[0]===n)){DEPS.push([code,n]);SUB.push([n,1,"",h,code]);SUBX.push([n,h,code])}});SUBX.forEach(x=>{const e=SUB.find(y=>y[0]===x[0]);if(e)e[3]=x[1]});
  (d.SUBH||[]).forEach(([n,h])=>{const e=SUB.find(y=>y[0]===n);if(e)e[3]=h})}
 const ensureNotes=()=>ST.forEach(s=>{s.notes=s.notes||{};s.ncT=s.ncT||{1:false,2:false,3:false};SUB.forEach(([m])=>{if(!s.notes[m])s.notes[m]={1:[],2:[],3:[]}})});
-const CLO={1:false,2:false,3:false},DEC={},APP=[],CT=[],EXA={},PAY=[],FEES={},FX={},AUD=[],USERS=[],TADD=[],UNAV={},REM=[],DOCREG=[],DSER={},ETAB={nom:"Lycée WonGoPro",province:"Estuaire",ville:"Libreville",bp:"BP 0000",tel:"",mail:"",chef:"Le Proviseur",devise:"",logo:"",cachet:"",sign:""};
+const CLO={1:false,2:false,3:false},DEC={},APP=[],CT=[],ANN=[],BULOK={},EXA={},PAY=[],FEES={},FX={},AUD=[],USERS=[],TADD=[],UNAV={},REM=[],DOCREG=[],DSER={},ETAB={nom:"Lycée WonGoPro",province:"Estuaire",ville:"Libreville",bp:"BP 0000",tel:"",mail:"",chef:"Le Proviseur",devise:"",logo:"",cachet:"",sign:""};
 let LABO=0,TERR=2,MAXJ=6;LEVELS.forEach(l=>FEES[l]=30000);
 // Séries proposées par niveau (à partir de la seconde). DCNT = nombre de divisions par série. LVX = niveaux ajoutés par la Direction.
 const PPR={};
@@ -1741,8 +1741,8 @@ function doCreateEtabLocal(){
 const FAM=[];
 const Store={
  get KEY(){return currentEtabId?etabKey(currentEtabId):"wongopro_v2"},
- snap(){return{ST,FAM,EV,CHEF,DIV,DSER,SALLES,CAP,MODE,EDT,UNP,YEAR,CLO,DEC,APP,CT,EXA,PAY,FEES,FX,AUD,USERS,ETAB,COEF,SUBX,SUBH:SUB.map(x=>[x[0],x[3]]),BAREME,TADD,UNAV,REM,DOCREG,LABO,TERR,MAXJ,ORI,LV:LEVELS.slice(),LVSER,DCNT,LVX,PPR,ASGX,ASGP,ROT,RCFG,HOR,BRK,LOCK,SIGN,LVW,DAYOFF,REPD,HC,HL,TCYC,TXCL,TOK,TSEL,TEXAM,TQ,SACR,TOFF,SEAN,NO1E,PFX,MAXCL,CLGRP,DAYS6:1,FOND,CCOL}},
- apply(d){window.__edtSig=null;NO1E=d.NO1E!==false;ro(SEAN,d.SEAN||{});ro(TOFF,d.TOFF||{});MAXCL=d.MAXCL||9;ro(PFX,d.PFX||{});ro(SACR,d.SACR||{});CLGRP=(Array.isArray(d.CLGRP)?d.CLGRP:[]).map(g=>({id:g.id||("g"+Math.random().toString(36).slice(2,8)),classes:(g.classes||[]).filter(Boolean)})).filter(g=>g.classes.length>=2);ro(TQ,d.TQ||{});ro(TCYC,d.TCYC||{});ro(HC,d.HC||{});ro(HL,d.HL||{});ro(TOK,d.TOK||{});ro(TSEL,d.TSEL||{});ro(TXCL,d.TXCL||{});ro(TEXAM,d.TEXAM||{});ro(DAYOFF,d.DAYOFF||{});ro(REPD,d.REPD||{});if(!d.DAYS6)DAYOFF[5]=true;ro(FOND,d.FOND||{});ro(CCOL,d.CCOL||{});ro(LOCK,d.LOCK||{});ro(SIGN,d.SIGN||{});ro(LVW,d.LVW||{});if(d.ROT)rs(ROT,d.ROT);if(d.RCFG)ro(RCFG,d.RCFG);if(d.HOR)rs(HOR,d.HOR);if(d.BRK)ro(BRK,d.BRK);rs(ST,d.ST);rs(FAM,d.FAM);rs(EV,d.EV);ro(CHEF,d.CHEF);ro(DIV,d.DIV);ro(DSER,d.DSER);SALLES=d.SALLES||SALLES;CAP=d.CAP||CAP;MODE=d.MODE||MODE;YEAR=d.YEAR||YEAR;ro(CLO,d.CLO);ro(DEC,d.DEC);rs(APP,d.APP);rs(CT,d.CT);ro(EXA,d.EXA);rs(PAY,d.PAY);ro(FEES,d.FEES);Object.keys(FX).forEach(k=>delete FX[k]);Object.assign(FX,d.FX||{});ensureFX();rs(AUD,d.AUD);rs(USERS,d.USERS);ensureSG();ro(ETAB,d.ETAB);if(ETAB.devise==null)ETAB.devise="";ro(COEF,d.COEF);BAREME=d.BAREME||BAREME;rs(TADD,d.TADD);ro(UNAV,d.UNAV);rs(REM,d.REM);rs(DOCREG,d.DOCREG);LABO=d.LABO!=null?d.LABO:LABO;TERR=d.TERR||TERR;MAXJ=d.MAXJ||MAXJ;oriLoad(d.ORI);subLoad(d);["TC","A1","A2","B","C","D","LE","S","T"].forEach(k=>delete COEF[k]);if(d.LV&&d.LV.length){LEVELS.length=0;d.LV.forEach(l=>LEVELS.push(l))}if(d.LVSER)ro(LVSER,d.LVSER);if(d.DCNT)ro(DCNT,d.DCNT);if(d.PPR)ro(PPR,d.PPR);ro(ASGX,d.ASGX||{});ro(ASGP,d.ASGP||{});if(d.LVX){LVX.length=0;d.LVX.forEach(x=>LVX.push(x))}LEVELS.forEach(l=>{if(FEES[l]==null)FEES[l]=30000});rebuild();LEVELS.forEach(lv=>{if(ST.some(s=>s.niv===lv&&!CL.includes(s.classe)))repartir(lv)});EDT=d.EDT||{};Object.keys(EDT).forEach(c=>{while(EDT[c]&&EDT[c].length<ND)EDT[c].push(Array(NP).fill(""))});UNP=d.UNP||0;if(CL.some(c=>!EDT[c])){EDT={};UNP=0}},
+ snap(){return{ST,FAM,EV,CHEF,DIV,DSER,SALLES,CAP,MODE,EDT,UNP,YEAR,CLO,DEC,APP,CT,ANN,BULOK,EXA,PAY,FEES,FX,AUD,USERS,ETAB,COEF,SUBX,SUBH:SUB.map(x=>[x[0],x[3]]),BAREME,TADD,UNAV,REM,DOCREG,LABO,TERR,MAXJ,ORI,LV:LEVELS.slice(),LVSER,DCNT,LVX,PPR,ASGX,ASGP,ROT,RCFG,HOR,BRK,LOCK,SIGN,LVW,DAYOFF,REPD,HC,HL,TCYC,TXCL,TOK,TSEL,TEXAM,TQ,SACR,TOFF,SEAN,NO1E,PFX,MAXCL,CLGRP,DAYS6:1,FOND,CCOL}},
+ apply(d){window.__edtSig=null;NO1E=d.NO1E!==false;ro(SEAN,d.SEAN||{});ro(TOFF,d.TOFF||{});MAXCL=d.MAXCL||9;ro(PFX,d.PFX||{});ro(SACR,d.SACR||{});CLGRP=(Array.isArray(d.CLGRP)?d.CLGRP:[]).map(g=>({id:g.id||("g"+Math.random().toString(36).slice(2,8)),classes:(g.classes||[]).filter(Boolean)})).filter(g=>g.classes.length>=2);ro(TQ,d.TQ||{});ro(TCYC,d.TCYC||{});ro(HC,d.HC||{});ro(HL,d.HL||{});ro(TOK,d.TOK||{});ro(TSEL,d.TSEL||{});ro(TXCL,d.TXCL||{});ro(TEXAM,d.TEXAM||{});ro(DAYOFF,d.DAYOFF||{});ro(REPD,d.REPD||{});if(!d.DAYS6)DAYOFF[5]=true;ro(FOND,d.FOND||{});ro(CCOL,d.CCOL||{});ro(LOCK,d.LOCK||{});ro(SIGN,d.SIGN||{});ro(LVW,d.LVW||{});if(d.ROT)rs(ROT,d.ROT);if(d.RCFG)ro(RCFG,d.RCFG);if(d.HOR)rs(HOR,d.HOR);if(d.BRK)ro(BRK,d.BRK);rs(ST,d.ST);rs(FAM,d.FAM);rs(EV,d.EV);ro(CHEF,d.CHEF);ro(DIV,d.DIV);ro(DSER,d.DSER);SALLES=d.SALLES||SALLES;CAP=d.CAP||CAP;MODE=d.MODE||MODE;YEAR=d.YEAR||YEAR;ro(CLO,d.CLO);ro(DEC,d.DEC);rs(APP,d.APP);rs(CT,d.CT);rs(ANN,d.ANN);ro(BULOK,d.BULOK||{});ro(EXA,d.EXA);rs(PAY,d.PAY);ro(FEES,d.FEES);Object.keys(FX).forEach(k=>delete FX[k]);Object.assign(FX,d.FX||{});ensureFX();rs(AUD,d.AUD);rs(USERS,d.USERS);ensureSG();ro(ETAB,d.ETAB);if(ETAB.devise==null)ETAB.devise="";ro(COEF,d.COEF);BAREME=d.BAREME||BAREME;rs(TADD,d.TADD);ro(UNAV,d.UNAV);rs(REM,d.REM);rs(DOCREG,d.DOCREG);LABO=d.LABO!=null?d.LABO:LABO;TERR=d.TERR||TERR;MAXJ=d.MAXJ||MAXJ;oriLoad(d.ORI);subLoad(d);["TC","A1","A2","B","C","D","LE","S","T"].forEach(k=>delete COEF[k]);if(d.LV&&d.LV.length){LEVELS.length=0;d.LV.forEach(l=>LEVELS.push(l))}if(d.LVSER)ro(LVSER,d.LVSER);if(d.DCNT)ro(DCNT,d.DCNT);if(d.PPR)ro(PPR,d.PPR);ro(ASGX,d.ASGX||{});ro(ASGP,d.ASGP||{});if(d.LVX){LVX.length=0;d.LVX.forEach(x=>LVX.push(x))}LEVELS.forEach(l=>{if(FEES[l]==null)FEES[l]=30000});rebuild();LEVELS.forEach(lv=>{if(ST.some(s=>s.niv===lv&&!CL.includes(s.classe)))repartir(lv)});EDT=d.EDT||{};Object.keys(EDT).forEach(c=>{while(EDT[c]&&EDT[c].length<ND)EDT[c].push(Array(NP).fill(""))});UNP=d.UNP||0;if(CL.some(c=>!EDT[c])){EDT={};UNP=0}},
  save(){try{WGPStore.set(this.KEY,JSON.stringify(this.snap()));STERR=0}catch(e){STERR=1}},
  load(){try{const d=JSON.parse(migStr(WGPStore.get(this.KEY)||"null"));if(!d||!d.ST)return false;this.apply(d);return true}catch(e){return false}}};
 function toast(m){const t=$("toast");t.textContent=m;t.style.display="block";clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display="none",4500)}
@@ -6787,54 +6787,271 @@ function wgpFamCard(){
    +'</div>';
 }
 
-/* ---------- espace du parent (page séparée, lecture seule) ---------- */
+/* ---------- espace du parent · PHASE 1 (page séparée, lecture seule) ----------
+   Accueil · Emploi du temps (jour / semaine, cours en cours) · Annonces · Notes & bulletins · Vie scolaire
+   Données reçues UNIQUEMENT via mon_espace() : enfants, edt, hor, dayoff, annonces, et pub (par enfant). */
 const WGP_HOR0=[["07h30","08h20"],["08h20","09h10"],["09h25","10h15"],["10h15","11h05"],["11h20","12h10"],["12h10","13h00"],["13h10","14h00"],["14h00","14h50"],["15h00","15h50"],["15h50","16h40"]];
 const WGP_JOURS=["Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi"];
-function wgpParentEdt(d,k){
-  const e=(d.edt||{})[k.classe];if(!Array.isArray(e)||!e.some(j=>Array.isArray(j)&&j.some(x=>x)))return'<p class="pm">L\u2019emploi du temps de la classe '+wgpE(k.classe)+' n\u2019est pas encore publié.</p>';
-  const hor=Array.isArray(d.hor)&&d.hor.length?d.hor:WGP_HOR0,off=d.dayoff||{},days=WGP_JOURS.map((n,i)=>i).filter(i=>!off[i]&&Array.isArray(e[i]));
+const wgpN=v=>v==null||isNaN(v)?"–":(Math.round(v*100)/100).toFixed(2).replace(/\.?0+$/,"").replace(".",",");
+const wgpMin=h=>{const m=/^(\d{1,2})\s*[h:](\d{2})/.exec(String(h||""));return m?(+m[1])*60+(+m[2]):null};
+const wgpDateFr=iso=>{if(!iso)return"";const p=String(iso).slice(0,10).split("-");return p.length===3?p[2]+"/"+p[1]+"/"+p[0]:String(iso)};
+const wgpCl=v=>v==null||isNaN(v)?"":v>=14?"":v>=10?" moyen":" faible";
+function wgpEdtOf(d,k){const e=(d.edt||{})[k.classe];return Array.isArray(e)&&e.some(j=>Array.isArray(j)&&j.some(x=>x))?e:null}
+function wgpHor(d){return Array.isArray(d.hor)&&d.hor.length?d.hor:WGP_HOR0}
+function wgpDayRows(d,k,idx,now){
+  const e=wgpEdtOf(d,k),hor=wgpHor(d),off=d.dayoff||{};
+  if(!e||idx<0||idx>5||off[idx]||!Array.isArray(e[idx]))return[];
+  const rows=[];
+  e[idx].forEach((x,p)=>{if(!x)return;const h=hor[p]||["",""],a=wgpMin(h[0]),b=wgpMin(h[1]);
+    rows.push({p:p,h:h.join(" – "),a:a,b:b,txt:String(x),etat:now==null||a==null||b==null?"avenir":(now>=b?"passe":now>=a?"cours":"avenir")})});
+  return rows;
+}
+/* Cours en cours, sinon prochain cours (aujourd'hui, sinon prochain jour de cours) */
+function wgpNext(d,k){
+  const n=new Date(),idx=(n.getDay()+6)%7,mn=n.getHours()*60+n.getMinutes();
+  const t=wgpDayRows(d,k,idx,mn),cur=t.find(r=>r.etat==="cours");
+  if(cur)return{type:"cours",r:cur,jour:"Aujourd\u2019hui"};
+  const nx=t.find(r=>r.etat==="avenir");
+  if(nx)return{type:"next",r:nx,jour:"Aujourd\u2019hui"};
+  for(let o=1;o<=7;o++){const j=(idx+o)%7,r=wgpDayRows(d,k,j,null);if(r.length)return{type:"next",r:r[0],jour:o===1?"Demain":WGP_JOURS[j]}}
+  return null;
+}
+function wgpLuKey(d){return"wgp_lu_"+((d.famille||{}).id||"")}
+function wgpLu(d){try{return JSON.parse(localStorage.getItem(wgpLuKey(d))||"{}")||{}}catch(e){return{}}}
+function wgpLuSet(d,ids){try{const o=wgpLu(d);ids.forEach(i=>o[i]=1);localStorage.setItem(wgpLuKey(d),JSON.stringify(o))}catch(e){}}
+function wgpAnns(d){return Array.isArray(d.annonces)?d.annonces:[]}
+function wgpNonLus(d){const lu=wgpLu(d);return wgpAnns(d).filter(a=>a&&a.id&&!lu[a.id]).length}
+const WGP_NV={urgente:["Urgente","warn"],importante:["Importante","imp"],info:["Information","muted"]};
+
+function wgpTrims(k){const p=k.pub;return p&&p.bul&&p.trims&&typeof p.trims==="object"?Object.keys(p.trims).sort():[]}
+function wgpBulNon(k){return'<p class="pm">Le bulletin de <b>'+wgpE(k.prenom)+'</b> n\u2019est pas encore disponible. Il est mis \u00e0 disposition par la direction de l\u2019\u00e9tablissement ; vous serez pr\u00e9venu(e) d\u00e8s qu\u2019il sera accessible.</p>'}
+function wgpBlk(titre,lien,inner){return'<div class="ps"><div class="pst"><span><i class="bar"></i>'+titre+'</span>'+(lien?'<a href="#" onclick="wgpParentGo(null,\''+lien[0]+'\');return false">'+lien[1]+' \u2192</a>':'')+'</div>'+inner+'</div>'}
+function wgpAnnItem(a,lu,open){
+  const nv=WGP_NV[a.niv]||WGP_NV.info,unread=!lu[a.id];
+  return'<div class="an'+(a.niv==="urgente"?" urg":"")+'" onclick="wgpAnnOpen(\''+wgpE(a.id)+'\')"><div class="an-top"><span class="an-t">'+(a.pin?"\ud83d\udccc ":"")+wgpE(a.titre||"Annonce")+(unread?' <span class="tg new">Non lu</span>':'')+'</span><span class="an-d">'+wgpE(wgpDateFr(a.date))+'</span></div>'
+   +'<div class="an-m"><span class="tg '+nv[1]+'">'+nv[0]+'</span>'+(a.cible&&a.cible!=="*"?' <span class="tg muted">'+wgpE(a.cible)+'</span>':'')+'</div>'
+   +'<div class="an-x'+(open?' open':'')+'">'+wgpE(a.texte||"")+'</div></div>';
+}
+
+function wgpEdtJour(d,k){
+  const n=new Date(),idx=(n.getDay()+6)%7,mn=n.getHours()*60+n.getMinutes(),e=wgpEdtOf(d,k);
+  if(!e)return'<p class="pm">L\u2019emploi du temps de la classe '+wgpE(k.classe)+' n\u2019est pas encore publi\u00e9.</p>';
+  const rows=wgpDayRows(d,k,idx,mn);
+  if(!rows.length)return'<p class="pm">Pas de cours aujourd\u2019hui.</p>';
+  return rows.map(r=>'<div class="li'+(r.etat==="cours"?" now":r.etat==="passe"?" past":"")+'"><div class="lf"><span class="lt">'+wgpE(r.txt)+'</span><span class="lm">'+wgpE(r.h)+'</span></div>'+(r.etat==="cours"?'<span class="tg ok">En cours</span>':'')+'</div>').join("");
+}
+function wgpEdtSem(d,k){
+  const e=wgpEdtOf(d,k);if(!e)return'<p class="pm">L\u2019emploi du temps de la classe '+wgpE(k.classe)+' n\u2019est pas encore publi\u00e9.</p>';
+  const hor=wgpHor(d),off=d.dayoff||{},days=WGP_JOURS.map((n,i)=>i).filter(i=>!off[i]&&Array.isArray(e[i])),today=(new Date().getDay()+6)%7;
   let np=0;days.forEach(i=>e[i].forEach((x,p)=>{if(x)np=Math.max(np,p+1)}));
-  let h='<div class="pw"><table class="pt"><tr><th>Heure</th>'+days.map(i=>'<th>'+WGP_JOURS[i]+'</th>').join("")+'</tr>';
-  for(let p=0;p<np;p++){
-    if(!days.some(i=>e[i][p]))continue;
-    h+='<tr><td class="ph">'+wgpE((hor[p]||["",""]).join(" – "))+'</td>'+days.map(i=>'<td>'+wgpE(e[i][p]||"")+'</td>').join("")+'</tr>';
-  }
+  let h='<div class="pw"><table class="pt"><tr><th>Heure</th>'+days.map(i=>'<th'+(i===today?' class="tdy"':'')+'>'+WGP_JOURS[i]+'</th>').join("")+'</tr>';
+  for(let p=0;p<np;p++){if(!days.some(i=>e[i][p]))continue;
+    h+='<tr><td class="ph">'+wgpE((hor[p]||["",""]).join(" \u2013 "))+'</td>'+days.map(i=>'<td'+(i===today?' class="tdy"':'')+'>'+wgpE(e[i][p]||"")+'</td>').join("")+'</tr>'}
   return h+'</table></div>';
 }
-function wgpParentHTML(d,i,tab){
-  const kids=d.enfants||[],k=kids[i]||kids[0],et=d.etab||{};
-  if(!k)return'<div class="pc"><p>Aucun enfant n\u2019est rattaché à ce compte pour le moment. Contactez l\u2019établissement.</p></div>';
-  const tabs=[["acc","Accueil"],["edt","Emploi du temps"],["bul","Bulletin 🔒"],["exo","Exercices"],["not","Notifications"]];
-  let body;
-  if(tab==="edt")body='<h3>Emploi du temps · '+wgpE(k.classe)+'</h3>'+wgpParentEdt(d,k);
-  else if(tab==="bul"||tab==="exo"||tab==="not")body='<h3>'+({bul:"Bulletin",exo:"Exercices",not:"Notifications"})[tab]+'</h3><p class="pm">Cette rubrique sera bientôt disponible.</p>';
-  else body='<h3>'+wgpE(k.prenom+" "+k.nom)+'</h3><p class="pm">Classe : <b>'+wgpE(k.classe)+'</b>'+(k.naiss?' · Né(e) le '+wgpE(k.naiss):'')+' · Matricule : '+wgpE(k.id)+'</p><p class="pm">Bienvenue dans l\u2019espace parent. Consultez l\u2019emploi du temps de la classe ; le bulletin, les exercices et les notifications arrivent prochainement.</p>';
-  return'<div class="ph1"><div><div class="pt1">'+wgpE(et.nom||"WonGoPro")+'</div><div class="pm">Espace parent · '+wgpE((d.famille||{}).parent||"")+'</div></div><button class="pb" onclick="WGPSupabase.logout()">Quitter</button></div>'
-   +(kids.length>1?'<div class="pk">Enfant : '+kids.map((c,j)=>'<button class="pb'+(j===i?' on':'')+'" onclick="wgpParentGo('+j+',\''+tab+'\')">'+wgpE(c.prenom)+'</button>').join("")+'</div>':'')
-   +'<div class="pn">'+tabs.map(t=>'<button class="pb'+(t[0]===tab?' on':'')+'" onclick="wgpParentGo('+i+',\''+t[0]+'\')">'+t[1]+'</button>').join("")+'</div>'
-   +'<div class="pc">'+body+'</div>';
+function wgpNotesHTML(k,st){
+  const ts=wgpTrims(k);if(!ts.length)return wgpBulNon(k);
+  const t=ts.includes(String(st.trim))?String(st.trim):ts[ts.length-1],T=k.pub.trims[t]||{};
+  const mats=Array.isArray(T.mat)?T.mat:[];
+  let h='<div class="pk noprint">'+ts.map(x=>'<button class="pb'+(x===t?' on':'')+'" onclick="wgpParentTrim(\''+x+'\')">Trimestre '+wgpE(x)+'</button>').join("")+'<button class="pb" onclick="window.print()">\ud83d\udda8\ufe0f Imprimer</button></div>';
+  h+='<div class="qb" style="margin-bottom:12px"><div class="bc"><h4>Moyenne g\u00e9n\u00e9rale</h4><div class="bv">'+wgpN(T.gen)+' / 20</div><div class="bs">'+wgpE(T.app||"")+(T.clos?'':' \u00b7 <b>provisoire</b>')+'</div></div>'
+   +'<div class="bc"><h4>Classement</h4><div class="bv">'+wgpE(T.rang||"\u2013")+'</div><div class="bs">dans la classe</div></div>'
+   +'<div class="bc"><h4>Conduite</h4><div class="bv">'+wgpN(T.cond)+' / 20</div><div class="bs">Trimestre '+wgpE(t)+'</div></div></div>';
+  h+='<div class="pw"><table class="pt l"><tr><th>Mati\u00e8re</th><th>Coef.</th><th>Moyenne</th><th>Moy. classe</th></tr>'
+   +mats.map(m=>'<tr><td>'+wgpE(m.m)+'</td><td>'+wgpE(m.c)+'</td><td><span class="nb'+wgpCl(m.v)+'">'+wgpN(m.v)+'</span></td><td class="mu2">'+wgpN(m.cl)+'</td></tr>').join("")+'</table></div>';
+  const ev=ts.map(x=>[x,k.pub.trims[x].gen]).filter(x=>x[1]!=null);
+  if(ev.length>1)h+='<h4 style="margin:16px 0 8px">\u00c9volution de la moyenne g\u00e9n\u00e9rale</h4>'+ev.map(x=>'<div class="ev"><span>T'+wgpE(x[0])+'</span><div class="evb"><i style="width:'+Math.max(2,Math.min(100,x[1]*5))+'%"></i></div><b>'+wgpN(x[1])+'</b></div>').join("");
+  return h;
 }
-function wgpParentGo(i,tab){const s=window.__wgpPE;if(!s)return;s.i=i;s.tab=tab;wgpParentDraw()}
+function wgpVieHTML(k){
+  const p=k.pub;if(!p||!p.abs)return'<p class="pm">Aucune information de vie scolaire n\u2019est encore publi\u00e9e pour '+wgpE(k.prenom)+'.</p>';
+  const A=p.abs,H=A.h||{},ev=Array.isArray(A.evts)?A.evts:[];
+  let h='<div class="qb" style="margin-bottom:12px">'+[1,2,3].map(t=>'<div class="bc"><h4>Absences T'+t+'</h4><div class="bv">'+(+H[t]||0)+' h</div><div class="bs">heures cumul\u00e9es</div></div>').join("")+'</div>';
+  if(!ev.length)return h+'<p class="pm">Aucune absence ni aucun retard enregistr\u00e9 lors de l\u2019appel.</p>';
+  return h+'<div class="pw"><table class="pt l"><tr><th>Date</th><th>Mati\u00e8re</th><th>Type</th><th>Justification</th></tr>'
+   +ev.map(a=>'<tr><td>'+wgpE(wgpDateFr(a.date))+'</td><td>'+wgpE(a.mat||"")+'</td><td>'+(a.st==="R"?'Retard':'Absence')+'</td><td>'+(a.just?'<span class="tg ok">Justifi\u00e9e</span>':'<span class="tg warn">Non justifi\u00e9e</span>')+'</td></tr>').join("")+'</table></div>'
+   +'<p class="pm" style="margin-top:10px">La justification d\u2019une absence par le parent sera propos\u00e9e dans une prochaine version ; en attendant, rapprochez-vous de la vie scolaire.</p>';
+}
+function wgpDashHTML(d,k){
+  const nx=wgpNext(d,k),ts=wgpTrims(k),last=ts.length?k.pub.trims[ts[ts.length-1]]:null,A=k.pub&&k.pub.abs?k.pub.abs:null,ev=A&&Array.isArray(A.evts)?A.evts:[];
+  const nbR=ev.filter(a=>a.st==="R").length,nbA=ev.length-nbR,nbNJ=ev.filter(a=>!a.just).length;
+  const lu=wgpLu(d),an=wgpAnns(d).slice(0,3),evts=k.pub&&Array.isArray(k.pub.ev)?k.pub.ev:[];
+  let h='<div class="qb">'
+   +'<div class="bc acc"><h4>'+(nx&&nx.type==="cours"?"Cours en cours":"Prochain cours")+'</h4>'+(nx?'<div class="bv">'+wgpE(nx.r.txt)+'</div><div class="bs">'+wgpE(nx.jour)+' \u00b7 '+wgpE(nx.r.h)+'</div>':'<div class="bv">\u2013</div><div class="bs">Emploi du temps non publi\u00e9</div>')+'</div>'
+   +'<div class="bc"><h4>Moyenne g\u00e9n\u00e9rale</h4>'+(last?'<div class="bv">'+wgpN(last.gen)+' / 20</div><div class="bs">Classement : '+wgpE(last.rang||"\u2013")+'</div>':'<div class="bv">\u2013</div><div class="bs">Bulletin non disponible</div>')+'</div>'
+   +'<div class="bc"><h4>Absences &amp; retards</h4>'+(A?'<div class="bv">'+nbA+' <small>abs.</small> \u00b7 '+nbR+' <small>ret.</small></div><div class="bs">'+nbNJ+' non justifi\u00e9(s)</div>':'<div class="bv">\u2013</div><div class="bs">Non publi\u00e9</div>')+'</div></div>';
+  h+='<div class="g2">'
+   +wgpBlk("Emploi du temps du jour",["edt","Semaine"],wgpEdtJour(d,k))
+   +wgpBlk("Prochains \u00e9v\u00e9nements",null,evts.length?evts.map(e=>'<div class="li"><div class="lf"><span class="lt">'+wgpE(e.type||"\u00c9valuation")+' \u2013 '+wgpE(e.mat||"")+'</span><span class="lm">'+wgpE(wgpDateFr(e.date))+'</span></div></div>').join(""):'<p class="pm">Aucune \u00e9valuation programm\u00e9e prochainement.</p>')
+   +'</div>';
+  h+=wgpBlk("Annonces de l\u2019\u00e9tablissement",["ann","Tout voir"],an.length?an.map(a=>wgpAnnItem(a,lu,false)).join(""):'<p class="pm">Aucune annonce pour le moment.</p>');
+  return h;
+}
+function wgpParentHTML(d,i,tab){
+  const kids=d.enfants||[],k=kids[i]||kids[0],et=d.etab||{},st=window.__wgpPE||{};
+  if(!k)return'<div class="ph1"><div class="pt1">'+wgpE(et.nom||"WonGoPro")+'</div><button class="pb" onclick="WGPSupabase.logout()">Quitter</button></div><div class="pc"><p>Aucun enfant n\u2019est rattach\u00e9 \u00e0 ce compte pour le moment. Contactez l\u2019\u00e9tablissement.</p></div>';
+  const nl=wgpNonLus(d);
+  const tabs=[["acc","Accueil"],["edt","Emploi du temps"],["ann","Annonces"+(nl?' <span class="cnt">'+nl+'</span>':'')],["notes","Notes &amp; bulletins"],["vie","Vie scolaire"]];
+  let body;
+  if(tab==="edt"){
+    const v=st.vue==="sem"?"sem":"jour";
+    body='<div class="pst"><span><i class="bar"></i>Emploi du temps \u00b7 '+wgpE(k.classe)+'</span><span class="noprint"><button class="pb'+(v==="jour"?' on':'')+'" onclick="wgpParentVue(\'jour\')">Jour</button> <button class="pb'+(v==="sem"?' on':'')+'" onclick="wgpParentVue(\'sem\')">Semaine</button> <button class="pb" onclick="window.print()">\ud83d\udda8\ufe0f</button></span></div>'+(v==="sem"?wgpEdtSem(d,k):wgpEdtJour(d,k));
+  }else if(tab==="ann"){
+    const f=st.filtre||"all",lu=wgpLu(d);let L=wgpAnns(d);if(f!=="all")L=L.filter(a=>a.niv===f);
+    body='<div class="pst"><span><i class="bar"></i>Annonces</span><span class="noprint"><button class="pb" onclick="wgpAnnAllRead()">Tout marquer comme lu</button></span></div>'
+     +'<div class="pk noprint">'+[["all","Toutes"],["urgente","Urgentes"],["importante","Importantes"]].map(x=>'<button class="pb'+(x[0]===f?' on':'')+'" onclick="wgpParentFiltre(\''+x[0]+'\')">'+x[1]+'</button>').join("")+'</div>'
+     +(L.length?L.map(a=>wgpAnnItem(a,lu,st.open===a.id)).join(""):'<p class="pm">Aucune annonce.</p>');
+  }else if(tab==="notes")body='<div class="pst"><span><i class="bar"></i>Notes &amp; bulletins \u00b7 '+wgpE(k.prenom+" "+k.nom)+'</span></div>'+wgpNotesHTML(k,st);
+  else if(tab==="vie")body='<div class="pst"><span><i class="bar"></i>Vie scolaire \u00b7 '+wgpE(k.prenom)+'</span></div>'+wgpVieHTML(k);
+  else body=wgpDashHTML(d,k);
+  const ini=((k.prenom||"?")[0]+(k.nom||"?")[0]).toUpperCase();
+  return'<div class="ph1"><div class="ui"><div class="av">'+wgpE(ini)+'</div><div><div class="pt1">'+wgpE(k.prenom+" "+k.nom)+'</div><div class="pm">'+wgpE(k.classe)+' \u00b7 '+wgpE(et.nom||"")+' \u00b7 Parent : '+wgpE((d.famille||{}).parent||"")+'</div></div></div><button class="pb noprint" onclick="WGPSupabase.logout()">Quitter</button></div>'
+   +(kids.length>1?'<div class="pk noprint">Enfant : '+kids.map((c,j)=>'<button class="pb'+(j===i?' on':'')+'" onclick="wgpParentGo('+j+',\''+tab+'\')">'+wgpE(c.prenom)+'</button>').join("")+'</div>':'')
+   +'<div class="pn noprint">'+tabs.map(t=>'<button class="pb'+(t[0]===tab?' on':'')+'" onclick="wgpParentGo('+i+',\''+t[0]+'\')">'+t[1]+'</button>').join("")+'</div>'
+   +'<div class="pc">'+body+'</div><p class="foot">WonGoPro \u00b7 Espace parent \u00b7 '+wgpE(et.nom||"")+'</p>';
+}
+function wgpParentGo(i,tab){const s=window.__wgpPE;if(!s)return;if(i!=null)s.i=i;s.tab=tab;wgpParentDraw()}
+function wgpParentVue(v){const s=window.__wgpPE;if(!s)return;s.vue=v;wgpParentDraw()}
+function wgpParentFiltre(f){const s=window.__wgpPE;if(!s)return;s.filtre=f;wgpParentDraw()}
+function wgpParentTrim(t){const s=window.__wgpPE;if(!s)return;s.trim=t;wgpParentDraw()}
+function wgpAnnOpen(id){const s=window.__wgpPE;if(!s)return;s.open=s.open===id?null:id;wgpLuSet(s.d,[id]);wgpParentDraw()}
+function wgpAnnAllRead(){const s=window.__wgpPE;if(!s)return;wgpLuSet(s.d,wgpAnns(s.d).map(a=>a.id));wgpParentDraw()}
 function wgpParentDraw(){const s=window.__wgpPE,el=document.getElementById("wgp-parent");if(el&&s)el.innerHTML=wgpParentHTML(s.d,s.i,s.tab)}
 async function wgpEnterParent(c){
   let el=document.getElementById("wgp-parent");
   if(!el){
-    const st=document.createElement("style");st.textContent='#wgp-parent{position:fixed;inset:0;z-index:99999;overflow:auto;background:#0b1630;color:#eef1f8;font:15px/1.5 system-ui,Segoe UI,Roboto,sans-serif;padding:14px;box-sizing:border-box}'
-     +'#wgp-parent .ph1{display:flex;justify-content:space-between;align-items:center;gap:10px;max-width:980px;margin:0 auto 12px}#wgp-parent .pt1{font-size:19px;font-weight:700;color:#d4af37}'
-     +'#wgp-parent .pm{color:#aab4cc;margin:4px 0}#wgp-parent .pk,#wgp-parent .pn{max-width:980px;margin:0 auto 10px;display:flex;gap:8px;flex-wrap:wrap}'
-     +'#wgp-parent .pb{background:#14224a;color:#eef1f8;border:1px solid #2c3d70;border-radius:8px;padding:8px 12px;cursor:pointer;font:inherit}#wgp-parent .pb.on{background:#d4af37;color:#0b1630;font-weight:700;border-color:#d4af37}'
-     +'#wgp-parent .pc{max-width:980px;margin:0 auto;background:#10204a;border:1px solid #2c3d70;border-radius:12px;padding:16px}#wgp-parent h3{margin:0 0 8px}'
-     +'#wgp-parent .pw{overflow-x:auto}#wgp-parent .pt{border-collapse:collapse;width:100%;min-width:560px}#wgp-parent .pt th,#wgp-parent .pt td{border:1px solid #2c3d70;padding:7px 8px;text-align:center}#wgp-parent .pt th{background:#14224a}#wgp-parent .ph{color:#aab4cc;white-space:nowrap}';
+    const st=document.createElement("style");st.textContent=
+     '#wgp-parent{position:fixed;inset:0;z-index:99999;overflow:auto;background:#f1f5f9;color:#0f172a;font:15px/1.5 "Segoe UI",system-ui,-apple-system,sans-serif;padding:14px;box-sizing:border-box}'
+    +'#wgp-parent .ph1{display:flex;justify-content:space-between;align-items:center;gap:12px;max-width:1080px;margin:0 auto 12px;background:linear-gradient(135deg,#0d2250,#17356f);color:#fff;border-radius:14px;padding:14px 18px;box-shadow:0 4px 18px rgba(13,34,80,.25)}'
+    +'#wgp-parent .ui{display:flex;align-items:center;gap:12px;min-width:0}#wgp-parent .av{width:46px;height:46px;border-radius:50%;background:#d4af37;color:#0d2250;display:grid;place-items:center;font-weight:800;flex:none}'
+    +'#wgp-parent .pt1{font-size:18px;font-weight:700}#wgp-parent .pm{color:#64748b;margin:4px 0;font-size:.9rem}#wgp-parent .ph1 .pm{color:rgba(255,255,255,.85);margin:0}'
+    +'#wgp-parent .pk,#wgp-parent .pn{max-width:1080px;margin:0 auto 10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}'
+    +'#wgp-parent .pb{background:#fff;color:#0d2250;border:1px solid #e2e8f0;border-radius:10px;padding:8px 13px;cursor:pointer;font:inherit;font-weight:600}#wgp-parent .pb.on{background:#0d2250;color:#fff;border-color:#0d2250}'
+    +'#wgp-parent .ph1 .pb{background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.25)}'
+    +'#wgp-parent .cnt{background:#ef4444;color:#fff;border-radius:99px;font-size:.72rem;padding:1px 7px;margin-left:4px}'
+    +'#wgp-parent .pc{max-width:1080px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:18px;box-shadow:0 4px 20px rgba(13,34,80,.07)}'
+    +'#wgp-parent .pst{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700;color:#0d2250;margin:0 0 12px;flex-wrap:wrap}#wgp-parent .bar{display:inline-block;width:4px;height:16px;background:#d4af37;border-radius:2px;margin-right:8px;vertical-align:-2px}'
+    +'#wgp-parent .pst a{font-size:.82rem;color:#17356f;text-decoration:none;font-weight:600}'
+    +'#wgp-parent .ps{margin-bottom:20px}#wgp-parent .g2{display:grid;grid-template-columns:1fr 1fr;gap:16px}'
+    +'#wgp-parent .qb{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:12px;margin-bottom:20px}#wgp-parent .bc{border:1px solid #e2e8f0;border-radius:14px;padding:14px 16px;background:#fff}'
+    +'#wgp-parent .bc h4{margin:0 0 4px;font-size:.74rem;text-transform:uppercase;letter-spacing:.5px;color:#64748b}#wgp-parent .bv{font-size:1.3rem;font-weight:800;color:#0d2250;line-height:1.25}#wgp-parent .bv small{font-size:.75rem;font-weight:600;color:#64748b}#wgp-parent .bs{font-size:.85rem;color:#64748b;margin-top:4px}'
+    +'#wgp-parent .bc.acc{background:linear-gradient(135deg,#0d2250,#17356f);border:none}#wgp-parent .bc.acc h4{color:rgba(255,255,255,.75)}#wgp-parent .bc.acc .bv{color:#e8cb6a}#wgp-parent .bc.acc .bs{color:rgba(255,255,255,.85)}'
+    +'#wgp-parent .li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #e2e8f0}#wgp-parent .li:last-child{border-bottom:none}#wgp-parent .lf{display:flex;flex-direction:column;min-width:0}#wgp-parent .lt{font-weight:600}#wgp-parent .lm{font-size:.82rem;color:#64748b}'
+    +'#wgp-parent .li.now{background:#fffbeb;margin:0 -8px;padding:10px 8px;border-radius:8px}#wgp-parent .li.past{opacity:.55}'
+    +'#wgp-parent .tg{font-size:.74rem;font-weight:700;padding:2px 9px;border-radius:99px;flex:none;display:inline-block}#wgp-parent .tg.ok{background:#f0fdf4;color:#15803d}#wgp-parent .tg.warn{background:#fff7ed;color:#c2410c}#wgp-parent .tg.imp{background:#eff6ff;color:#1d4ed8}#wgp-parent .tg.muted{background:#f1f5f9;color:#64748b}#wgp-parent .tg.new{background:#ef4444;color:#fff}'
+    +'#wgp-parent .an{padding:12px 0;border-bottom:1px solid #e2e8f0;cursor:pointer}#wgp-parent .an:last-child{border-bottom:none}#wgp-parent .an-top{display:flex;justify-content:space-between;gap:10px}#wgp-parent .an-t{font-weight:700}#wgp-parent .an.urg .an-t{color:#dc2626}#wgp-parent .an-d{font-size:.8rem;color:#64748b;flex:none}#wgp-parent .an-m{margin:4px 0}'
+    +'#wgp-parent .an-x{font-size:.9rem;color:#475569;white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}#wgp-parent .an-x.open{display:block;overflow:visible}'
+    +'#wgp-parent .pw{overflow-x:auto}#wgp-parent .pt{border-collapse:collapse;width:100%;min-width:520px}#wgp-parent .pt th,#wgp-parent .pt td{border:1px solid #e2e8f0;padding:8px;text-align:center}#wgp-parent .pt th{background:#f1f5f9;color:#0d2250}#wgp-parent .pt.l td:first-child{text-align:left}#wgp-parent .ph{color:#64748b;white-space:nowrap;background:#f8fafc}#wgp-parent .tdy{background:#fffbeb!important}'
+    +'#wgp-parent .nb{background:#ecfdf5;color:#059669;font-weight:800;padding:3px 10px;border-radius:99px}#wgp-parent .nb.moyen{background:#fffbeb;color:#d97706}#wgp-parent .nb.faible{background:#fef2f2;color:#dc2626}#wgp-parent .mu2{color:#64748b}'
+    +'#wgp-parent .ev{display:flex;align-items:center;gap:10px;margin:6px 0}#wgp-parent .evb{flex:1;background:#e2e8f0;border-radius:99px;height:10px;overflow:hidden}#wgp-parent .evb i{display:block;height:100%;background:#d4af37}'
+    +'#wgp-parent .foot{text-align:center;font-size:.8rem;color:#64748b;margin:16px 0 4px}'
+    +'@media(max-width:860px){#wgp-parent .qb{grid-template-columns:1fr 1fr}#wgp-parent .g2{grid-template-columns:1fr}}@media(max-width:560px){#wgp-parent .qb{grid-template-columns:1fr}#wgp-parent .ph1{flex-wrap:wrap}}'
+    +'@media print{body>*:not(#wgp-parent){display:none!important}#wgp-parent{position:static!important;overflow:visible!important;background:#fff!important}#wgp-parent .noprint{display:none!important}}';
     document.head.appendChild(st);
     el=document.createElement("div");el.id="wgp-parent";document.body.appendChild(el);
   }
-  el.innerHTML='<div class="pc"><p>Chargement de votre espace…</p></div>';
+  el.innerHTML='<div class="pc"><p>Chargement de votre espace\u2026</p></div>';
   try{
     const d=await WGPSupabase.monEspace();
-    if(!d){el.innerHTML='<div class="ph1"><div class="pt1">WonGoPro</div><button class="pb" onclick="WGPSupabase.logout()">Quitter</button></div><div class="pc"><p>Espace indisponible (compte inactif ou établissement suspendu). Contactez l\u2019établissement.</p></div>';return}
-    window.__wgpPE={d:d,i:0,tab:"acc"};wgpParentDraw();
+    if(!d){el.innerHTML='<div class="ph1"><div class="pt1">WonGoPro</div><button class="pb" onclick="WGPSupabase.logout()">Quitter</button></div><div class="pc"><p>Espace indisponible (compte inactif ou \u00e9tablissement suspendu). Contactez l\u2019\u00e9tablissement.</p></div>';return}
+    window.__wgpPE={d:d,i:0,tab:"acc",vue:"jour",filtre:"all",trim:null,open:null};wgpParentDraw();
   }catch(e){el.innerHTML='<div class="ph1"><div class="pt1">WonGoPro</div><button class="pb" onclick="WGPSupabase.logout()">Quitter</button></div><div class="pc"><p>Chargement impossible : '+wgpE((e&&e.message)||"erreur")+'</p></div>'}
 }
 </script>
 
+<script id="wgp-parent-p1">
+/* ===== WonGoPro · Espace parents · PHASE 1 (côté direction) =====
+   1) Page « Annonces »  2) Autorisation des bulletins par élève  3) Publication des données vers les parents */
+(function(){
+TT.ann="Annonces aux parents";
+try{NAVG.ann=NAVG.ann||"Élèves"}catch(e){}
+try{RIC.ann="📢"}catch(e){}
+try{if(typeof RDS!=="undefined")RDS.ann="Publier des annonces visibles dans l'espace des parents"}catch(e){}
+["direction","censeur"].forEach(r=>{if(RK[r]&&!RK[r].includes("ann")){RK[r].push("ann");MENU[r]=RK[r].map(k=>[k,TT[k]||k])}});
+
+const NVL={info:"Information",importante:"Importante",urgente:"Urgente"};
+const E=x=>String(x==null?"":x).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const r2=v=>typeof v==="number"&&isFinite(v)?Math.round(v*100)/100:null;
+
+VIEWS.ann=function(){
+  const lst=ANN.slice().sort((a,b)=>(b.pin?1:0)-(a.pin?1:0)||String(b.date).localeCompare(String(a.date)));
+  return`<div class="card"><h3>📢 Nouvelle annonce</h3><p class="mu">Visible dans l'espace des parents (après synchronisation en ligne). Une annonce peut concerner toute l'école ou une seule classe.</p>
+  <div style="display:grid;gap:8px;max-width:680px"><input id="an_t" placeholder="Titre de l'annonce" maxlength="120"><textarea id="an_x" rows="4" placeholder="Texte de l'annonce" maxlength="2000"></textarea>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><select id="an_n"><option value="info">Information</option><option value="importante">Importante</option><option value="urgente">Urgente</option></select>
+  <select id="an_c"><option value="*">Toute l'école</option>${CL.map(c=>`<option>${E(c)}</option>`).join("")}</select>
+  <label><input type="checkbox" id="an_p"> Épingler en haut</label></div>
+  <div><button class="btn" onclick="annAdd()">Publier l'annonce</button></div></div></div>
+  <div class="card"><h3>Annonces publiées (${lst.length})</h3>${lst.length?`<div class="tw"><table><tr><th>Date</th><th>Titre</th><th>Niveau</th><th>Destinataires</th><th></th></tr>${lst.map(a=>`<tr><td>${E(fd_(a.date))}</td><td>${a.pin?"📌 ":""}<b>${E(a.titre)}</b><br><span class="mu">${E(String(a.texte||"").slice(0,90))}${String(a.texte||"").length>90?"…":""}</span></td><td>${E(NVL[a.niv]||"")}</td><td>${a.cible&&a.cible!=="*"?E(a.cible):"Toute l'école"}</td><td><button class="btn g" onclick="annPin('${E(a.id)}')">${a.pin?"Désépingler":"Épingler"}</button> <button class="btn g" onclick="annDel('${E(a.id)}')">Supprimer</button></td></tr>`).join("")}</table></div>`:'<p class="mu">Aucune annonce.</p>'}</div>`;
+};
+window.annAdd=function(){
+  const t=clean($("an_t").value),x=String($("an_x").value||"").trim();
+  if(!t||!x){toast("Titre et texte obligatoires");return}
+  ANN.unshift({id:"AN"+Date.now().toString(36),titre:t,texte:x,niv:$("an_n").value,cible:$("an_c").value,pin:$("an_p").checked,date:today(),par:who()});
+  if(ANN.length>200)ANN.length=200;
+  try{log("Annonce publiée",t)}catch(e){}
+  Store.save();if(typeof wgpAutoSoon==="function")wgpAutoSoon();toast("Annonce publiée");draw();
+};
+window.annDel=function(id){const i=ANN.findIndex(a=>a.id===id);if(i<0||!confirm("Supprimer cette annonce ?"))return;const t=ANN[i].titre;ANN.splice(i,1);try{log("Annonce supprimée",t)}catch(e){}Store.save();if(typeof wgpAutoSoon==="function")wgpAutoSoon();draw()};
+window.annPin=function(id){const a=ANN.find(x=>x.id===id);if(!a)return;a.pin=!a.pin;Store.save();if(typeof wgpAutoSoon==="function")wgpAutoSoon();draw()};
+
+/* ---------- Données publiées pour UN élève (jamais plus que ce que le parent doit voir) ---------- */
+window.wgpPubBuild=function(s){
+  const ok=!!BULOK[s.id],o={v:1,bul:ok,maj:new Date().toISOString()};
+  o.abs={h:{1:+(s.abs&&s.abs[1])||0,2:+(s.abs&&s.abs[2])||0,3:+(s.abs&&s.abs[3])||0},
+    evts:APP.filter(a=>a&&a.sid===s.id).sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,30).map(a=>({date:a.date,mat:a.mat||"",st:a.st,just:!!a.just}))};
+  o.ev=EV.filter(e=>e&&e.classe===s.classe&&e.date&&e.date>=today()).sort((a,b)=>String(a.date).localeCompare(String(b.date))).slice(0,6).map(e=>({date:e.date,mat:e.mat,type:e.type}));
+  if(ok){
+    const tr={};
+    [1,2,3].forEach(t=>{
+      const g=avgT(s,t);if(isNaN(g)||isNC(s,t))return;
+      tr[t]={gen:r2(g),rang:rankLab(s,t),cond:r2(cond(s,t)),app:appr(g),clos:!!CLO[t],
+        mat:SUB.filter(([m])=>coef(s,m)>0).map(([m])=>({m:m,c:coef(s,m),v:r2(avgS(s,m,t)),cl:r2(avgCl(s,m,t))})).filter(x=>x.v!=null)};
+    });
+    o.trims=tr;
+  }
+  return o;
+};
+function pubRole(){try{const r=WGPSupabase.ctx().profil.role;return r==="direction"||r==="sg"}catch(e){return false}}
+window.wgpPubSend=async function(){
+  if(!wgpCloudMode()||!pubRole()){toast("Publication possible en ligne, avec le compte direction ou secrétaire général");return}
+  const L=ST.filter(s=>s.actif!==false),st=$("pub_st");
+  try{
+    if(typeof wgpAutoAll==="function")await wgpAutoAll();
+    for(let i=0;i<L.length;i+=100){
+      if(st)st.textContent="Publication… "+Math.min(i+100,L.length)+" / "+L.length;
+      await WGPSupabase.publierParents(L.slice(i,i+100).map(s=>({sid:s.id,data:wgpPubBuild(s)})));
+    }
+    if(st)st.textContent="Publié le "+new Date().toLocaleString("fr-FR")+" ("+L.length+" élève(s))";
+    try{log("Publication espace parents",L.length+" élèves")}catch(e){}
+    toast("Espace des parents mis à jour");
+  }catch(e){if(st)st.textContent="Échec : "+((e&&e.message)||"erreur");toast("Publication impossible : "+((e&&e.message)||"erreur"))}
+};
+window.wgpBulSet=function(id,on){if(on)BULOK[id]=1;else delete BULOK[id];Store.save();if(typeof wgpAutoSoon==="function")wgpAutoSoon()};
+window.wgpBulAll=function(scope,on){
+  if(!isDir())return;
+  const L=ST.filter(s=>s.actif!==false&&(scope==="*"||s.classe===scope)&&(!on||(function(){try{return arrOf(s).m<=0}catch(e){return false}})()));
+  L.forEach(s=>{if(on)BULOK[s.id]=1;else delete BULOK[s.id]});
+  try{log("Autorisation des bulletins",(on?"autorisés":"retirés")+" : "+L.length+" élève(s) ("+(scope==="*"?"toute l'école":scope)+")")}catch(e){}
+  Store.save();if(typeof wgpAutoSoon==="function")wgpAutoSoon();toast(L.length+" élève(s) "+(on?"autorisé(s)":"retiré(s)"));draw();
+};
+window.wgpPubClasse=function(c){sel.pubc=c;draw()};
+window.wgpPubCard=function(){
+  if(!isDir())return"";
+  if(!sel.pubc||!CL.includes(sel.pubc))sel.pubc=CL[0];
+  const L=ST.filter(s=>s.actif!==false&&s.classe===sel.pubc).sort((a,b)=>(a.nom+" "+a.prenom).localeCompare(b.nom+" "+b.prenom,"fr")),
+    nOk=L.filter(s=>BULOK[s.id]).length;
+  const rows=L.map(s=>{let a={m:0};try{a=arrOf(s)}catch(e){}
+    return`<tr><td>${E(s.nom+" "+s.prenom)}</td><td>${a.m>0?`<span class="tag off1">En retard (${typeof money==="function"?money(a.m):a.m})</span>`:'<span class="tag on1">À jour</span>'}</td><td style="text-align:center"><input type="checkbox" ${BULOK[s.id]?"checked":""} onchange="wgpBulSet('${s.id}',this.checked)"></td></tr>`}).join("");
+  return`<div class="card"><h3>👪 Espace des parents : bulletins et publication</h3>
+  <p class="mu">Le parent voit l'emploi du temps et les annonces dès la synchronisation. Les <b>notes et bulletins</b> ne sont publiés que pour les élèves que vous autorisez ici (en principe, les élèves à jour de paiement).</p>
+  <p><b>Classe :</b> <select onchange="wgpPubClasse(this.value)">${CL.map(c=>`<option${c===sel.pubc?" selected":""}>${E(c)}</option>`).join("")}</select>
+  <span class="mu"> · ${nOk} / ${L.length} autorisé(s)</span></p>
+  <p><button class="btn g" onclick="wgpBulAll(sel.pubc,true)">Autoriser les élèves à jour (cette classe)</button> <button class="btn g" onclick="wgpBulAll('*',true)">Autoriser les élèves à jour (toute l'école)</button> <button class="btn g" onclick="wgpBulAll(sel.pubc,false)">Retirer (cette classe)</button></p>
+  <div class="tw" style="max-height:340px;overflow:auto"><table><tr><th>Élève</th><th>Paiement</th><th>Bulletin autorisé</th></tr>${rows||'<tr><td colspan="3" class="mu">Aucun élève</td></tr>'}</table></div>
+  <p style="margin-top:12px"><button class="btn" onclick="wgpPubSend()">📤 Publier vers l'espace des parents</button> <span id="pub_st" class="mu">À refaire après chaque saisie de notes, d'absences ou changement d'autorisation.</span></p></div>`;
+};
+const _fc=window.wgpFamCard||(typeof wgpFamCard==="function"?wgpFamCard:null);
+if(_fc){window.wgpFamCard=function(){return _fc.apply(this,arguments)+wgpPubCard()}}
+})();
+</script>
 </body></html>
