@@ -6838,16 +6838,45 @@ function wgpEdtJour(d,k){
   if(!e)return'<p class="pm">L\u2019emploi du temps de la classe '+wgpE(k.classe)+' n\u2019est pas encore publi\u00e9.</p>';
   const rows=wgpDayRows(d,k,idx,mn);
   if(!rows.length)return'<p class="pm">Pas de cours aujourd\u2019hui.</p>';
-  return rows.map(r=>'<div class="li'+(r.etat==="cours"?" now":r.etat==="passe"?" past":"")+'"><div class="lf"><span class="lt">'+wgpE(r.txt)+'</span><span class="lm">'+wgpE(r.h)+'</span></div>'+(r.etat==="cours"?'<span class="tg ok">En cours</span>':'')+'</div>').join("");
+  return rows.map(r=>'<div class="li'+(r.etat==="cours"?" now":r.etat==="passe"?" past":"")+'" style="border-left:6px solid '+wgpMatColor(r.txt)+';padding-left:10px"><div class="lf"><span class="lt">'+wgpE(r.txt)+'</span><span class="lm">'+wgpE(r.h)+'</span></div>'+(r.etat==="cours"?'<span class="tg ok">En cours</span>':'')+'</div>').join("");
 }
+const WGP_DCOL=["#e11d1d","#15803d","#f59e0b","#d11adf","#1d3fe0","#7c3aed"];
+const WGP_BRK0={1:"R\u00c9CR\u00c9ATION",3:"R\u00c9CR\u00c9ATION",5:"PAUSE",7:"R\u00c9CR\u00c9ATION"};
+const WGP_MC=[[/math/i,"#ffcc99"],[/^fr|fran|lettre/i,"#99ccff"],[/^ang|angl|^esp|^all|lve|langue/i,"#ffccff"],[/svt|scien|^phy|chim|^pc/i,"#ddd9c4"],[/^hg|hist|g[\u00e9e]o|^ec$|emc|civi/i,"#ccffcc"],[/eps|sport/i,"#ffff00"],[/^ap$|^ad$|art|music|dess|chant/i,"#f2dcdb"],[/philo/i,"#e6ccff"],[/^ses|[\u00e9e]co/i,"#fde2b8"],[/info|tic|techno/i,"#cce5e5"]];
+function wgpMatColor(n){n=String(n||"");for(const r of WGP_MC)if(r[0].test(n))return r[1];let h=0;for(const ch of n)h=(h*31+ch.charCodeAt(0))%360;return"hsl("+h+",70%,85%)"}
+const wgpHM=m=>{const h=Math.floor(m/60),r=m%60;return h+"h"+(r?" "+String(r).padStart(2,"0"):"")};
 function wgpEdtSem(d,k){
   const e=wgpEdtOf(d,k);if(!e)return'<p class="pm">L\u2019emploi du temps de la classe '+wgpE(k.classe)+' n\u2019est pas encore publi\u00e9.</p>';
-  const hor=wgpHor(d),off=d.dayoff||{},days=WGP_JOURS.map((n,i)=>i).filter(i=>!off[i]&&Array.isArray(e[i])),today=(new Date().getDay()+6)%7;
+  const hor=wgpHor(d),off=d.dayoff||{},brk=d.brk&&typeof d.brk==="object"&&!Array.isArray(d.brk)&&Object.keys(d.brk).length?d.brk:WGP_BRK0;
+  const days=[0,1,2,3,4,5].filter(i=>!off[i]&&Array.isArray(e[i])),today=(new Date().getDay()+6)%7;
   let np=0;days.forEach(i=>e[i].forEach((x,p)=>{if(x)np=Math.max(np,p+1)}));
-  let h='<div class="pw"><table class="pt"><tr><th>Heure</th>'+days.map(i=>'<th'+(i===today?' class="tdy"':'')+'>'+WGP_JOURS[i]+'</th>').join("")+'</tr>';
-  for(let p=0;p<np;p++){if(!days.some(i=>e[i][p]))continue;
-    h+='<tr><td class="ph">'+wgpE((hor[p]||["",""]).join(" \u2013 "))+'</td>'+days.map(i=>'<td'+(i===today?' class="tdy"':'')+'>'+wgpE(e[i][p]||"")+'</td>').join("")+'</tr>'}
-  return h+'</table></div>';
+  let h='<div class="tt-title">Emploi du temps '+wgpE(d.annee||"")+' \u00b7 '+wgpE(k.classe)+'</div><div class="ttf"><div class="tt"><table><tr><th class="c0"></th>'
+   +days.map(i=>'<th style="background:'+WGP_DCOL[i]+(i===today?';box-shadow:inset 0 -5px #fff':'')+'">'+WGP_JOURS[i].toUpperCase()+'</th>').join("")+'</tr>';
+  const skip={};
+  for(let p=0;p<np;p++){
+    const hp=hor[p]||["",""];
+    h+='<tr><td class="c0">'+wgpE(hp[0])+'<small>'+wgpE(hp[1])+'</small></td>';
+    days.forEach(i=>{
+      if(skip[i]>0){skip[i]--;return}
+      const v=e[i][p];
+      if(!v){h+='<td class="em"></td>';return}
+      let n=1;while(p+n<np&&!brk[p+n-1]&&e[i][p+n]===v)n++;
+      if(n>1)skip[i]=n-1;
+      h+='<td'+(n>1?' rowspan="'+n+'"':'')+' style="background:'+wgpMatColor(v)+'">'+wgpE(v)+'</td>';
+    });
+    h+='</tr>';
+    if(brk[p]&&p<np-1)h+='<tr class="brk"><td class="c0"></td><td colspan="'+days.length+'">'+wgpE(brk[p])+'</td></tr>';
+  }
+  h+='</table></div>';
+  /* volumes horaires de la semaine */
+  const vol={};let tot=0,bm=0;
+  days.forEach(i=>e[i].forEach((v,p)=>{if(!v)return;const hp=hor[p]||[],a=wgpMin(hp[0]),b=wgpMin(hp[1]),m=a!=null&&b!=null&&b>a?b-a:50;vol[v]=(vol[v]||0)+m;tot+=m}));
+  days.forEach(()=>{for(let p=0;p<np-1;p++){if(!brk[p])continue;const b=wgpMin((hor[p]||[])[1]),a=wgpMin((hor[p+1]||[])[0]);if(a!=null&&b!=null&&a>b)bm+=a-b}});
+  h+='<div class="vol"><table><tr><th>Volumes horaires</th></tr>'
+   +Object.keys(vol).sort((a,b)=>vol[b]-vol[a]).map(m=>'<tr><td style="background:'+wgpMatColor(m)+'">'+wgpE(String(m).toUpperCase())+' : '+wgpHM(vol[m])+'</td></tr>').join("")
+   +(bm?'<tr><td class="rec">R\u00c9CR\u00c9ATIONS : '+wgpHM(bm)+'</td></tr>':'')
+   +'<tr><td>TOTAL : '+wgpHM(tot+bm)+'</td></tr></table></div></div>';
+  return h;
 }
 function wgpNotesHTML(k,st){
   const ts=wgpTrims(k);if(!ts.length)return wgpBulNon(k);
@@ -6894,7 +6923,7 @@ function wgpParentHTML(d,i,tab){
   const tabs=[["acc","Accueil"],["edt","Emploi du temps"],["ann","Annonces"+(nl?' <span class="cnt">'+nl+'</span>':'')],["notes","Notes &amp; bulletins"],["vie","Vie scolaire"]];
   let body;
   if(tab==="edt"){
-    const v=st.vue==="sem"?"sem":"jour";
+    const v=st.vue==="jour"?"jour":"sem";
     body='<div class="pst"><span><i class="bar"></i>Emploi du temps \u00b7 '+wgpE(k.classe)+'</span><span class="noprint"><button class="pb'+(v==="jour"?' on':'')+'" onclick="wgpParentVue(\'jour\')">Jour</button> <button class="pb'+(v==="sem"?' on':'')+'" onclick="wgpParentVue(\'sem\')">Semaine</button> <button class="pb" onclick="window.print()">\ud83d\udda8\ufe0f</button></span></div>'+(v==="sem"?wgpEdtSem(d,k):wgpEdtJour(d,k));
   }else if(tab==="ann"){
     const f=st.filtre||"all",lu=wgpLu(d);let L=wgpAnns(d);if(f!=="all")L=L.filter(a=>a.niv===f);
@@ -6921,15 +6950,15 @@ async function wgpEnterParent(c){
   let el=document.getElementById("wgp-parent");
   if(!el){
     const st=document.createElement("style");st.textContent=
-     '#wgp-parent{position:fixed;inset:0;z-index:99999;overflow:auto;background:#f1f5f9;color:#0f172a;font:15px/1.5 "Segoe UI",system-ui,-apple-system,sans-serif;padding:14px;box-sizing:border-box}'
-    +'#wgp-parent .ph1{display:flex;justify-content:space-between;align-items:center;gap:12px;max-width:1080px;margin:0 auto 12px;background:linear-gradient(135deg,#0d2250,#17356f);color:#fff;border-radius:14px;padding:14px 18px;box-shadow:0 4px 18px rgba(13,34,80,.25)}'
+     '#wgp-parent{position:fixed;inset:0;z-index:99999;overflow:auto;background:#f1f5f9;color:#0f172a;font:15px/1.5 "Segoe UI",system-ui,-apple-system,sans-serif;padding:14px 18px;box-sizing:border-box}'
+    +'#wgp-parent .ph1{display:flex;justify-content:space-between;align-items:center;gap:12px;max-width:none;margin:0 0 12px;background:linear-gradient(135deg,#0d2250,#17356f);color:#fff;border-radius:14px;padding:14px 18px;box-shadow:0 4px 18px rgba(13,34,80,.25)}'
     +'#wgp-parent .ui{display:flex;align-items:center;gap:12px;min-width:0}#wgp-parent .av{width:46px;height:46px;border-radius:50%;background:#d4af37;color:#0d2250;display:grid;place-items:center;font-weight:800;flex:none}'
     +'#wgp-parent .pt1{font-size:18px;font-weight:700}#wgp-parent .pm{color:#64748b;margin:4px 0;font-size:.9rem}#wgp-parent .ph1 .pm{color:rgba(255,255,255,.85);margin:0}'
-    +'#wgp-parent .pk,#wgp-parent .pn{max-width:1080px;margin:0 auto 10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}'
+    +'#wgp-parent .pk,#wgp-parent .pn{max-width:none;margin:0 0 10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}'
     +'#wgp-parent .pb{background:#fff;color:#0d2250;border:1px solid #e2e8f0;border-radius:10px;padding:8px 13px;cursor:pointer;font:inherit;font-weight:600}#wgp-parent .pb.on{background:#0d2250;color:#fff;border-color:#0d2250}'
     +'#wgp-parent .ph1 .pb{background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.25)}'
     +'#wgp-parent .cnt{background:#ef4444;color:#fff;border-radius:99px;font-size:.72rem;padding:1px 7px;margin-left:4px}'
-    +'#wgp-parent .pc{max-width:1080px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:18px;box-shadow:0 4px 20px rgba(13,34,80,.07)}'
+    +'#wgp-parent .pc{max-width:none;margin:0 0;background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:18px;box-shadow:0 4px 20px rgba(13,34,80,.07)}'
     +'#wgp-parent .pst{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700;color:#0d2250;margin:0 0 12px;flex-wrap:wrap}#wgp-parent .bar{display:inline-block;width:4px;height:16px;background:#d4af37;border-radius:2px;margin-right:8px;vertical-align:-2px}'
     +'#wgp-parent .pst a{font-size:.82rem;color:#17356f;text-decoration:none;font-weight:600}'
     +'#wgp-parent .ps{margin-bottom:20px}#wgp-parent .g2{display:grid;grid-template-columns:1fr 1fr;gap:16px}'
@@ -6944,9 +6973,16 @@ async function wgpEnterParent(c){
     +'#wgp-parent .pw{overflow-x:auto}#wgp-parent .pt{border-collapse:collapse;width:100%;min-width:520px}#wgp-parent .pt th,#wgp-parent .pt td{border:1px solid #e2e8f0;padding:8px;text-align:center}#wgp-parent .pt th{background:#f1f5f9;color:#0d2250}#wgp-parent .pt.l td:first-child{text-align:left}#wgp-parent .ph{color:#64748b;white-space:nowrap;background:#f8fafc}#wgp-parent .tdy{background:#fffbeb!important}'
     +'#wgp-parent .nb{background:#ecfdf5;color:#059669;font-weight:800;padding:3px 10px;border-radius:99px}#wgp-parent .nb.moyen{background:#fffbeb;color:#d97706}#wgp-parent .nb.faible{background:#fef2f2;color:#dc2626}#wgp-parent .mu2{color:#64748b}'
     +'#wgp-parent .ev{display:flex;align-items:center;gap:10px;margin:6px 0}#wgp-parent .evb{flex:1;background:#e2e8f0;border-radius:99px;height:10px;overflow:hidden}#wgp-parent .evb i{display:block;height:100%;background:#d4af37}'
+    +'#wgp-parent .tt-title{font:italic 700 clamp(1.4rem,3vw,2.2rem) Georgia,"Times New Roman",serif;color:#1d1dbf;text-align:center;margin:0 0 14px}#wgp-parent .ttf{display:flex;gap:18px;align-items:flex-start}#wgp-parent .tt{flex:1;min-width:0;overflow-x:auto}'
+    +'#wgp-parent .tt table{border-collapse:separate;border-spacing:3px;width:100%;table-layout:fixed;min-width:680px}#wgp-parent .tt th{color:#fff;font-size:1.05rem;letter-spacing:.5px;padding:11px 4px;text-align:center}'
+    +'#wgp-parent .tt td{text-align:center;padding:12px 6px;font-size:.98rem;color:#111;height:46px;border-radius:2px}#wgp-parent .tt td.em{background:transparent}'
+    +'#wgp-parent .tt td.c0,#wgp-parent .tt th.c0{width:86px;background:#dbe4f0;color:#334155;font-weight:700;font-size:.92rem;padding:6px 4px}#wgp-parent .tt th.c0{background:transparent}#wgp-parent .tt td.c0 small{display:block;color:#64748b;font-weight:500;font-size:.72rem}'
+    +'#wgp-parent .tt tr.brk td:not(.c0){background:#0d2aa3;color:#fff;font-weight:800;font-style:italic;height:34px;padding:6px}#wgp-parent .tt tr.brk td.c0{background:transparent}'
+    +'#wgp-parent .vol{width:240px;flex:none}#wgp-parent .vol table{border-collapse:collapse;width:100%}#wgp-parent .vol th,#wgp-parent .vol td{border:1px solid #cbd5e1;padding:10px 8px;text-align:center;font-size:.88rem}#wgp-parent .vol th{background:#fff;font-weight:500}#wgp-parent .vol td.rec{background:#0d2aa3;color:#fff;font-weight:800;font-style:italic}'
+    +'@media(max-width:900px){#wgp-parent .ttf{flex-direction:column}#wgp-parent .vol{width:100%}}'
     +'#wgp-parent .foot{text-align:center;font-size:.8rem;color:#64748b;margin:16px 0 4px}'
     +'@media(max-width:860px){#wgp-parent .qb{grid-template-columns:1fr 1fr}#wgp-parent .g2{grid-template-columns:1fr}}@media(max-width:560px){#wgp-parent .qb{grid-template-columns:1fr}#wgp-parent .ph1{flex-wrap:wrap}}'
-    +'@media print{body>*:not(#wgp-parent){display:none!important}#wgp-parent{position:static!important;overflow:visible!important;background:#fff!important}#wgp-parent .noprint{display:none!important}}';
+    +'@media print{@page{size:landscape;margin:8mm}body>*:not(#wgp-parent){display:none!important}#wgp-parent{position:static!important;overflow:visible!important;background:#fff!important}#wgp-parent .noprint{display:none!important}}';
     document.head.appendChild(st);
     el=document.createElement("div");el.id="wgp-parent";document.body.appendChild(el);
   }
@@ -6954,7 +6990,7 @@ async function wgpEnterParent(c){
   try{
     const d=await WGPSupabase.monEspace();
     if(!d){el.innerHTML='<div class="ph1"><div class="pt1">WonGoPro</div><button class="pb" onclick="WGPSupabase.logout()">Quitter</button></div><div class="pc"><p>Espace indisponible (compte inactif ou \u00e9tablissement suspendu). Contactez l\u2019\u00e9tablissement.</p></div>';return}
-    window.__wgpPE={d:d,i:0,tab:"acc",vue:"jour",filtre:"all",trim:null,open:null};wgpParentDraw();
+    window.__wgpPE={d:d,i:0,tab:"acc",vue:"sem",filtre:"all",trim:null,open:null};wgpParentDraw();
   }catch(e){el.innerHTML='<div class="ph1"><div class="pt1">WonGoPro</div><button class="pb" onclick="WGPSupabase.logout()">Quitter</button></div><div class="pc"><p>Chargement impossible : '+wgpE((e&&e.message)||"erreur")+'</p></div>'}
 }
 </script>
