@@ -1,0 +1,13 @@
+WONGOPRO – PREPARATION PWA
+
+Fichiers fournis :
+- index.html : votre HTML avec les balises PWA et l’enregistrement du service worker.
+- manifest.json : identité et mode d’affichage standalone.
+- sw.js : cache minimal du shell ; aucune donnée/API Supabase n’est mise en cache.
+- icons/ : icônes 192 et 512 px.
+
+IMPORTANT : le HTML original charge aussi /wgp-supabase.js. Ce fichier n’était pas présent dans l’envoi. Conservez-le à la racine du déploiement, avec tous les autres fichiers/assets déjà utilisés par WonGoPro. Ne remplacez pas votre projet complet par ce ZIP : intégrez les fichiers dans le projet existant.
+
+Déploiement : placer index.html, manifest.json et sw.js à la racine publique du site, et le dossier icons/ à la racine. Le site doit être servi en HTTPS (Cloudflare convient). Puis ouvrir l’adresse dans Chrome et utiliser l’icône Installer dans la barre d’adresse ou le menu Chrome.
+
+Le cache hors ligne fourni est volontairement limité : il ne promet pas le fonctionnement hors ligne des fonctions qui dépendent de Supabase.
