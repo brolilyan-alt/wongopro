@@ -4562,12 +4562,27 @@ async function platToggle(id){const e=findEtab(id);if(!e)return;const act=e.acti
  if(act&&!confirm("Suspendre « "+e.nom+" » ? Ses utilisateurs ne pourront plus se connecter."))return;
  try{if(window.WGPSupabase&&WGPSupabase.ctx()&&WGPSupabase.ctx().admin)await WGPSupabase.setActif(id,!act)}catch(x){toast("Échec : "+(x.message||x));return}
  e.actif=!act;saveRegistry();toast(act?"Espace suspendu":"Espace réactivé");platDraw()}
-function platReset(id){const e=findEtab(id);if(!e)return;const pw=prompt("Nouveau mot de passe pour la direction de « "+e.nom+" » (4 caractères minimum) :");
+async function platReset(id){
+ const e=findEtab(id);if(!e)return;
+ const cloud=!!(window.WGPSupabase&&WGPSupabase.sb&&WGPSupabase.ctx()&&WGPSupabase.ctx().admin);
+ if(cloud){
+  if(!confirm("Générer un nouveau mot de passe provisoire pour la direction de « "+e.nom+" » ?"))return;
+  try{
+   const r=await WGPSupabase.sb.functions.invoke('reset-mdp',{body:{etab_id:id}});
+   const data=r.data,error=r.error;
+   if(error||!data||data.error){toast("Échec : "+((data&&data.error)||(error&&error.message)||"erreur"));return}
+   prompt("Mot de passe provisoire de la direction.\nIdentifiant : "+data.identifiant+"\n\nCopiez-le maintenant, il ne sera plus affiché :",data.mdp_provisoire);
+   toast("Mot de passe réinitialisé · identifiant : "+data.identifiant);
+  }catch(x){toast("Échec : "+((x&&x.message)||x))}
+  return;
+ }
+ const pw=prompt("Nouveau mot de passe pour la direction de « "+e.nom+" » (4 caractères minimum) :");
  if(pw===null)return;if(pw.length<4){toast("Mot de passe trop court");return}
  let ok=false,uid="";const fix=u=>{if(u){u.h=hash(pw);ok=true;uid=u.id}};
  platPatchEtab(id,d=>fix((d.USERS||[]).find(x=>x.role==="direction")));
  if(id===currentEtabId)fix(USERS.find(x=>x.role==="direction"));
- toast(ok?"Mot de passe réinitialisé · identifiant : "+uid:"Compte direction introuvable")}
+ toast(ok?"Mot de passe réinitialisé · identifiant : "+uid:"Compte direction introuvable")
+}
 async function platDel(id){const e=findEtab(id);if(!e)return;
  if(prompt("Supprimer définitivement « "+e.nom+" » et toutes ses données ?\nTapez SUPPRIMER pour confirmer.")!=="SUPPRIMER")return;
  try{if(window.WGPSupabase&&WGPSupabase.ctx()&&WGPSupabase.ctx().admin)await WGPSupabase.supprimerEtab(id)}catch(x){toast("Suppression impossible : "+(x.message||x));return}
