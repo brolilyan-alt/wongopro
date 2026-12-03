@@ -1,4 +1,3 @@
-
 /* =====================================================================
    WonGoPro · backend Supabase pour WGPStore  (version corrigée)
    Corrige : synchro de l'administrateur général, suspension/réactivation,
@@ -373,6 +372,12 @@
     code: function () { return ctx && ctx.etab ? ctx.etab.code : null; },
     monEspace: async function () {
       var r = await sb.rpc("mon_espace");
+      if (r.error) throw new Error(r.error.message);
+      return r.data;
+    },
+    /* Direction / secrétaire général : publie les données destinées aux parents (par lots de 100 élèves max) */
+    publierParents: async function (items) {
+      var r = await sb.rpc("publier_parents", { p_items: items });
       if (r.error) throw new Error(r.error.message);
       return r.data;
     },
