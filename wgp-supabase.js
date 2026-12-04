@@ -402,6 +402,15 @@
       return r.data;
     },
     ecoleMsgLu: async function (fil) { var r = await sb.rpc("msg_ecole_lu", { p_fil: fil }); if (r.error) throw new Error(r.error.message); },
+    /* Direction / sg / censeur : initier un message vers une ou plusieurs familles (via sid élèves) */
+    ecoleMsgEnvoyer: async function (o) {
+      var r = await sb.rpc("msg_ecole_envoyer", {
+        p_sujet: o.sujet || "", p_corps: o.corps || "",
+        p_sids: o.sids || [], p_urgent: !!o.urgent
+      });
+      if (r.error) throw new Error(r.error.message);
+      return r.data;
+    },
     ecoleJustListe: async function () { var r = await sb.rpc("just_ecole_liste"); if (r.error) throw new Error(r.error.message); return r.data || []; },
     ecoleJustDecider: async function (id, ok, rep) {
       var r = await sb.rpc("just_decider", { p_id: id, p_ok: !!ok, p_rep: rep || "" });

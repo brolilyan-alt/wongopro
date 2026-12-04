@@ -7353,10 +7353,10 @@ VIEWS.cens_cachet=function(){
 };
 
 /* ---------- PHASE 2 : Messages des parents et Justificatifs d'absence (direction, secrétaire général, censeur) ---------- */
-TT.msgp="Messages des parents";TT.justp="Justificatifs d'absence";
+TT.msgp="Messages parents";TT.justp="Justificatifs d'absence";
 try{NAVG.msgp="Élèves";NAVG.justp="Élèves"}catch(e){}
 try{RIC.msgp="💬";RIC.justp="📝"}catch(e){}
-try{if(typeof RDS!=="undefined"){RDS.msgp="Lire et répondre aux messages envoyés par les parents";RDS.justp="Accepter ou refuser les justificatifs d'absence demandés par les parents"}}catch(e){}
+try{if(typeof RDS!=="undefined"){RDS.msgp="Écrire aux parents et répondre à leurs messages";RDS.justp="Accepter ou refuser les justificatifs d'absence demandés par les parents"}}catch(e){}
 ["direction","censeur","sg"].forEach(r=>{if(RK[r]){["msgp","justp"].forEach(k=>{if(!RK[r].includes(k))RK[r].push(k)});MENU[r]=RK[r].map(k=>[k,TT[k]||k])}});
 const msgDT=iso=>{try{const x=new Date(iso);return isNaN(x)?"":String(x.getDate()).padStart(2,"0")+"/"+String(x.getMonth()+1).padStart(2,"0")+"/"+x.getFullYear()+" "+String(x.getHours()).padStart(2,"0")+"h"+String(x.getMinutes()).padStart(2,"0")}catch(e){return""}};
 const MP={loading:false,t:0,err:null,data:[],open:null},JP={loading:false,t:0,err:null,data:[]};
@@ -7379,17 +7379,55 @@ window.wgpMsgpReply=async function(fil){
   const t=String(($("mp_r")||{}).value||"").trim();if(!t){toast("Écrivez votre réponse");return}
   try{await WGPSupabase.ecoleMsgRepondre(fil,t);toast("Réponse envoyée");MP.t=0;await wgpMsgpLoad()}catch(e){toast("Envoi impossible : "+((e&&e.message)||"erreur"))}
 };
+/* Cible : classe entière ou élèves cochés */
+window.wgpMsgpClasse=function(){
+  const c=($("mp_cl")||{}).value||"";
+  const box=$("mp_eleves");if(!box)return;
+  const L=ST.filter(s=>s.actif!==false&&(!c||s.classe===c)).sort((a,b)=>(a.nom+" "+a.prenom).localeCompare(b.nom+" "+b.prenom,"fr"));
+  box.innerHTML=L.map(s=>`<label style="display:inline-flex;align-items:center;gap:4px;margin:3px 8px 3px 0;font-size:13px"><input type="checkbox" class="mp_sid" value="${E(s.id)}" ${c?"checked":""}> ${E(s.nom+" "+s.prenom)} <span class="mu">(${E(s.classe)})</span></label>`).join("")||'<span class="mu">Aucun élève</span>';
+};
+window.wgpMsgpSend=async function(){
+  const sujet=String(($("mp_sujet")||{}).value||"").trim();
+  const corps=String(($("mp_corps")||{}).value||"").trim();
+  const urgent=!!(($("mp_urgent")||{}).checked);
+  const sids=[...document.querySelectorAll(".mp_sid:checked")].map(x=>x.value);
+  if(!sujet){toast("Indiquez un objet");return}
+  if(!corps){toast("Écrivez le message");return}
+  if(!sids.length){toast("Choisissez au moins un élève (ou une classe)");return}
+  const btn=$("mp_send");if(btn){btn.disabled=true;btn.textContent="Envoi…"}
+  try{
+    const n=await WGPSupabase.ecoleMsgEnvoyer({sujet,corps,sids,urgent});
+    toast("Message envoyé à "+n+" famille(s)");
+    if($("mp_sujet"))$("mp_sujet").value="";
+    if($("mp_corps"))$("mp_corps").value="";
+    if($("mp_urgent"))$("mp_urgent").checked=false;
+    MP.t=0;await wgpMsgpLoad();
+  }catch(e){toast("Envoi impossible : "+((e&&e.message)||"erreur"))}
+  finally{if(btn){btn.disabled=false;btn.textContent="Envoyer aux parents"}}
+};
 VIEWS.msgp=function(){
   if(!MP.loading&&Date.now()-MP.t>60000)setTimeout(wgpMsgpLoad,0);
+  setTimeout(function(){try{if($("mp_cl"))wgpMsgpClasse()}catch(e){}},30);
   const T={};MP.data.forEach(m=>{(T[m.fil]=T[m.fil]||[]).push(m)});
   const th=Object.keys(T).map(f=>({fil:+f,msgs:T[f].sort((a,b)=>a.id-b.id)})).sort((a,b)=>b.msgs[b.msgs.length-1].id-a.msgs[a.msgs.length-1].id);
   const nb=th.filter(t=>t.msgs.some(m=>m.de==="parent"&&!m.lu)).length;
-  return`<div class="card"><h3>💬 Messages des parents ${nb?`<span class="tag off1">${nb} non lu(s)</span>`:""}</h3>
-  <p class="mu">Les parents écrivent depuis leur espace. Votre réponse leur est visible immédiatement. <button class="btn g" onclick="MP.t=0;wgpMsgpLoad()">↻ Actualiser</button></p>
+  const form=`<div class="card"><h3>✍️ Écrire aux parents</h3>
+  <p class="mu">Choisissez une classe (tous les élèves cochés) ou sélectionnez des élèves précis. Un message est créé <b>par famille</b>.</p>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:8px 0">
+    <label>Classe<br><select id="mp_cl" onchange="wgpMsgpClasse()"><option value="">— Toutes / choix manuel —</option>${CL.map(c=>`<option>${E(c)}</option>`).join("")}</select></label>
+    <label style="display:flex;align-items:flex-end;gap:8px;padding-bottom:6px"><input type="checkbox" id="mp_urgent"> <span>🚨 Message urgent</span></label>
+  </div>
+  <div id="mp_eleves" style="max-height:160px;overflow:auto;border:1px solid var(--bd,#e2e8f0);border-radius:8px;padding:8px;margin-bottom:10px"><span class="mu">Sélectionnez une classe ou cochez des élèves ci-dessous.</span></div>
+  <label>Objet<br><input id="mp_sujet" maxlength="120" placeholder="Objet du message" style="width:100%"></label><br><br>
+  <label>Message<br><textarea id="mp_corps" rows="4" maxlength="2000" placeholder="Votre message aux parents…" style="width:100%"></textarea></label><br><br>
+  <button class="btn" id="mp_send" onclick="wgpMsgpSend()">Envoyer aux parents</button>
+  </div>`;
+  return form+`<div class="card"><h3>💬 Messages ${nb?`<span class="tag off1">${nb} non lu(s)</span>`:""}</h3>
+  <p class="mu">Conversations avec les parents. Cliquez pour ouvrir et répondre. <button class="btn g" onclick="MP.t=0;wgpMsgpLoad()">↻ Actualiser</button></p>
   ${MP.loading?'<p class="mu">Chargement…</p>':""}${MP.err?`<p class="bad">${E(MP.err)}</p>`:""}
-  ${th.length?th.map(t=>{const f=t.msgs[0],l=t.msgs[t.msgs.length-1],un=t.msgs.some(m=>m.de==="parent"&&!m.lu),op=MP.open===t.fil;
-    return`<div style="border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;margin:8px 0;background:${op?"#f8fafc":"#fff"}"><div style="cursor:pointer" onclick="wgpMsgpOpen(${t.fil})"><b>${E(f.sujet||"(sans objet)")}</b> ${un?'<span class="tag off1">Nouveau</span>':""}<br><span class="mu">${E(f.parent||"Parent")}${f.enfant?" · "+E(f.enfant):""} · dernier message : ${E(msgDT(l.cree))}</span></div>
-    ${op?`<div style="margin-top:10px">${t.msgs.map(m=>`<div style="margin:6px 0;padding:8px 12px;border-radius:10px;max-width:85%;${m.de==="parent"?"background:#fff;border:1px solid #cbd5e1":"background:#0d2250;color:#fff;margin-left:auto"}">${E(m.corps).replace(/\n/g,"<br>")}<div style="font-size:.74rem;opacity:.7;margin-top:3px">${m.de==="parent"?E(m.parent||"Parent"):E(m.auteur||"École")} · ${E(msgDT(m.cree))}</div></div>`).join("")}
+  ${th.length?th.map(t=>{const f=t.msgs[0],l=t.msgs[t.msgs.length-1],un=t.msgs.some(m=>m.de==="parent"&&!m.lu),op=MP.open===t.fil,urg=/^🚨|URGENT/i.test(f.sujet||"");
+    return`<div style="border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;margin:8px 0;background:${op?"#f8fafc":"#fff"}"><div style="cursor:pointer" onclick="wgpMsgpOpen(${t.fil})"><b>${E(f.sujet||"(sans objet)")}</b> ${un?'<span class="tag off1">Nouveau</span>':""}${urg?' <span class="tag off1">Urgent</span>':""}<br><span class="mu">${E(f.parent||"Parent")}${f.enfant?" · "+E(f.enfant):""} · dernier message : ${E(msgDT(l.cree))}</span></div>
+    ${op?`<div style="margin-top:10px">${t.msgs.map(m=>`<div style="margin:6px 0;padding:8px 12px;border-radius:10px;max-width:85%;${m.de==="parent"?"background:#fff;border:1px solid #cbd5e1":"background:#0d2250;color:#fff;margin-left:auto"}">${E(m.corps).replace(/\\n/g,"<br>")}<div style="font-size:.74rem;opacity:.7;margin-top:3px">${m.de==="parent"?E(m.parent||"Parent"):E(m.auteur||"École")} · ${E(msgDT(m.cree))}</div></div>`).join("")}
     <textarea id="mp_r" rows="3" maxlength="2000" placeholder="Votre réponse…" style="width:100%;margin-top:8px"></textarea><button class="btn" onclick="wgpMsgpReply(${t.fil})">Répondre</button></div>`:""}</div>`}).join(""):(MP.loading?"":'<p class="mu">Aucun message.</p>')}</div>`;
 };
 window.wgpJustpLoad=async function(){
