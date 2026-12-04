@@ -769,87 +769,6 @@ main.enter>*:nth-child(2){animation-delay:.04s}main.enter>*:nth-child(3){animati
 @media(max-width:760px){.top h2{font-size:23px}main .card>.tw{max-height:none}}
 @media print{.tth{display:none}}
 </style>
-<style id="wgp-home-reference">
-/* Accueil WonGoPro — reproduction du modèle de référence, reliée aux données réelles */
-body.homebg #app.nosb main{max-width:none;width:100%;margin:0;padding:0 24px 34px}
-.tb-home{position:sticky;top:0;z-index:100;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:nowrap;min-height:56px;margin:0 -24px 0;padding:0 24px;background:#0f172a;border-bottom:2px solid #f59e0b;box-shadow:0 4px 18px rgba(0,0,0,.25)}
-.tb-home .tnav{position:static;flex:1;min-width:0;display:flex;flex-wrap:nowrap;align-items:center;gap:2px;margin:0;padding:0;background:transparent;border:0;box-shadow:none;overflow-x:auto;scrollbar-width:thin}
-.tb-home .tnav>a,.tb-home .tnav .dd2>a{padding:8px 11px;margin:0;border:0;border-radius:6px;color:#cbd5e1;font-size:13px;font-weight:500;white-space:nowrap}
-.tb-home .tnav>a:hover,.tb-home .tnav .dd2>a:hover{background:rgba(255,255,255,.08);color:#fff}
-.tb-home .tnav>a.on,.tb-home .tnav .dd2.on>a{background:rgba(245,158,11,.12);color:#f59e0b;border:0}
-.tb-home .tnav .ddm{top:calc(100% + 5px);background:#0f172a;border-color:rgba(255,255,255,.12);border-top:2px solid #f59e0b}
-.tb-home .tnav .ddm a{color:#dbe4f0}
-.tb-home .tbr{flex:none;display:flex;gap:8px}
-.tb-home .tbr .btn{padding:7px 12px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.06);color:#e2e8f0;border-radius:8px;font-size:12px}
-.tb-home .tbr .btn:hover{background:rgba(255,255,255,.13)}
-#app.nosb main:has(.hero){background:transparent}
-body.homebg{background:#0b1220!important;color:#f1f5f9}
-body.homebg::before{content:"";position:fixed;inset:0;z-index:-2;opacity:1;filter:none;pointer-events:none;background:
- radial-gradient(circle at 18% 24%,rgba(51,65,85,.42) 0 70px,transparent 72px),
- radial-gradient(circle at 72% 58%,rgba(51,65,85,.28) 0 105px,transparent 107px),
- radial-gradient(circle at 42% 88%,rgba(51,65,85,.3) 0 62px,transparent 64px),
- linear-gradient(135deg,#111827 0%,#0b1220 55%,#111827 100%)}
-body.homebg::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(rgba(11,18,32,.72),rgba(11,18,32,.72))}
-body.homebg #app.nosb main{padding:0 24px 34px}
-body.homebg .hero{position:relative;min-height:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:34px 20px 18px;margin:0;background:transparent;border:0;border-radius:0;box-shadow:none;color:#f1f5f9}
-body.homebg .hero-content{position:relative;z-index:1;text-align:center;margin:0}
-body.homebg .logo-block{margin:0 0 12px}
-body.homebg .logo-main{width:68px;height:68px;margin:0 auto 10px;border-radius:18px;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#f59e0b,#d97706);font-size:28px;font-weight:800;color:#fff;box-shadow:0 8px 24px rgba(245,158,11,.35)}
-body.homebg .brand-name{font-size:22px;font-weight:700;letter-spacing:.5px;color:#f1f5f9}
-body.homebg .brand-sub{font-size:11px;color:#94a3b8;letter-spacing:2px;text-transform:uppercase;margin-top:2px}
-body.homebg .school-badge{display:inline-flex;align-items:center;gap:8px;margin:12px 0 10px;padding:6px 16px;border-radius:30px;background:rgba(245,158,11,.15);border:1px solid rgba(245,158,11,.3);color:#f59e0b;font-size:12px;font-weight:700}
-body.homebg .school-name{font:700 28px/1.2 var(--sans);color:#f1f5f9;margin:0 0 6px;letter-spacing:-.3px}
-body.homebg .school-year{font-size:14px;color:#94a3b8;margin:0 0 18px}
-body.homebg .year-bar{width:80px;height:3px;margin:0 auto 20px;border-radius:2px;background:linear-gradient(90deg,#f59e0b,#3b82f6,#10b981)}
-body.homebg .welcome-label{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#f59e0b;font-weight:600;margin:0 0 6px}
-body.homebg .welcome-name{font-size:23px;font-weight:600;color:#f1f5f9;margin:0}
-body.homebg .quick-stats{position:relative;z-index:1;display:flex;justify-content:center;flex-wrap:wrap;gap:12px;margin:0 auto 28px}
-body.homebg .stat-pill{display:flex;align-items:center;gap:9px;padding:8px 17px;border-radius:30px;background:#1a2332;border:1px solid rgba(255,255,255,.08);box-shadow:0 4px 20px rgba(0,0,0,.25);font-size:13px;color:#f1f5f9}
-body.homebg .stat-pill .dot{width:8px;height:8px;border-radius:50%;flex:none}
-body.homebg .stat-pill .value{font-weight:700}
-body.homebg .stat-pill .label{color:#94a3b8}
-body.homebg .modules{position:relative;z-index:1;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:14px;width:100%;max-width:1280px;margin:0 auto}
-body.homebg .module-card{min-width:0;min-height:180px;display:flex;flex-direction:column;align-items:center;text-align:center;padding:22px 14px;background:#1a2332;border:1px solid rgba(255,255,255,.08);border-radius:14px;box-shadow:0 4px 20px rgba(0,0,0,.35);cursor:pointer;transition:all .25s ease}
-body.homebg .module-card:hover,body.homebg .module-card:focus-visible{background:#243044;transform:translateY(-4px);border-color:#f59e0b;box-shadow:0 8px 28px rgba(245,158,11,.15);outline:none}
-body.homebg .module-icon{width:48px;height:48px;flex:none;display:flex;align-items:center;justify-content:center;margin-bottom:14px;border-radius:12px;background:rgba(245,158,11,.15);color:#f59e0b;font-size:22px}
-body.homebg .module-count{font-size:10.5px;font-weight:600;letter-spacing:.5px;color:#94a3b8;text-transform:uppercase;margin-bottom:6px}
-body.homebg .module-title{font-size:14px;font-weight:600;color:#f1f5f9;margin:0 0 8px}
-body.homebg .module-desc{font-size:11.5px;color:#94a3b8;line-height:1.45}
-body.homebg .module-card.premium .module-icon{background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff}
-body.homebg .module-card.premium .module-count{color:#f59e0b}
-body.homebg .module-card.premium{border-color:rgba(245,158,11,.4)}
-body.homebg .home-footer{position:relative;z-index:1;margin:24px 0 0 0;font-size:11px;color:#64748b;text-align:left}
-@media(max-width:1100px){body.homebg .modules{grid-template-columns:repeat(4,minmax(0,1fr))}}
-@media(max-width:760px){
- body.homebg #app.nosb main{padding:0 12px 28px}
- .tb-home{margin:0 -12px;padding:0 12px;gap:8px;min-height:56px}
- .tb-home .tnav{overflow-x:auto}
- .tb-home .tnav>a,.tb-home .tnav .dd2>a{padding:8px 9px;font-size:12px}
- .tb-home .tbr .btn{padding:7px 9px;font-size:11px}
- body.homebg #app.nosb main{padding:0 12px 26px}
- body.homebg .hero{padding:28px 10px 18px}
- body.homebg .school-name{font-size:22px}
- body.homebg .welcome-name{font-size:20px}
- body.homebg .modules{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
- body.homebg .module-card{min-height:170px;padding:18px 10px}
- body.homebg .quick-stats{gap:8px;margin-bottom:20px}
- body.homebg .stat-pill{padding:7px 11px;font-size:12px}
-}
-@media(max-width:430px){.tb-home{align-items:flex-start}.tb-home .tbr{gap:4px}.tb-home .tbr .btn{padding:6px 7px}.tb-home .tnav>a,.tb-home .tnav .dd2>a{padding:7px 8px}}
-@media(prefers-reduced-motion:reduce){body.homebg .module-card{transition:none}}
-@media print{.tb-home,.home-footer{display:none!important}body.homebg::before,body.homebg::after{display:none!important}}
-/* Thème clair du modèle de référence */
-html[data-theme="light"] body.homebg{background:#f1f5f9!important;color:#0f172a}
-html[data-theme="light"] body.homebg::before{background:linear-gradient(135deg,#e0e7ff 0%,#fef3c7 50%,#fce7f3 100%);opacity:1}
-html[data-theme="light"] body.homebg::after{background:rgba(241,245,249,.72)}
-html[data-theme="light"] body.homebg .school-name,html[data-theme="light"] body.homebg .welcome-name{color:#0f172a;text-shadow:none}
-html[data-theme="light"] body.homebg .school-year{color:#475569}
-html[data-theme="light"] body.homebg .module-card,html[data-theme="light"] body.homebg .stat-pill{background:#fff;border-color:#e2e8f0;box-shadow:0 4px 20px rgba(0,0,0,.08)}
-html[data-theme="light"] body.homebg .module-card:hover{background:#f8fafc}
-html[data-theme="light"] body.homebg .module-title{color:#0f172a}
-html[data-theme="light"] body.homebg .module-desc,html[data-theme="light"] body.homebg .stat-pill .label{color:#475569}
-html[data-theme="light"] body.homebg .module-count{color:#64748b}
-</style>
 <style id="bulc">
 /* Bulletin compact : une seule feuille A4 */
 .bul .bhd{align-items:start}
@@ -1383,38 +1302,33 @@ function tnavHTML(){const G=groupsOf(),nv=k=>`onclick="nav('${k}')"${NAVKB}`;
  return`<div class="tnav noprint" role="navigation" aria-label="Navigation principale"><a class="${view==="home"?"on":""}" onclick="goHome()"${NAVKB}>🏠 Accueil</a>`+G.map(x=>{const on=x.items.some(i=>i[0]===view)||(view==="grp"&&sel.g===x.g);
   if(x.items.length===1){const[k,n]=x.items[0];return`<a class="${k===view?"on":""}" ${nv(k)}>${n}</a>`}
   return`<div class="dd2 ${on?"on":""}"><a tabindex="0" role="button" aria-haspopup="true" onclick="openGrp('${x.g}')">${x.g} ▾</a><div class="ddm">${x.items.map(([k,n])=>`<a class="${k===view?"on":""}" ${nv(k)}>${n}</a>`).join("")}</div></div>`}).join("")+`</div>`}
-function topbarHTML(){
- const controls=`<div class="tbr"><button class="btn g tth" onclick="toggleTheme()" aria-label="Changer de thème"><span>${curTheme()==="light"?"🌙":"☀️"}</span> ${curTheme()==="light"?"Sombre":"Clair"}</button><button class="btn g" onclick="logout()">Quitter</button></div>`;
- if(view==="home")return`<div class="tb tb-home noprint">${tnavHTML()}${controls}</div>`;
- const badge=(typeof wgpFormuleBadge==="function"?wgpFormuleBadge(currentEtabId):"");
- return`<div class="tb noprint"><div class="tbl">${brandHTML()}<span class="tbs">${ETAB.nom||""}</span>${badge?` <span style="margin-left:8px">${badge}</span>`:""}</div><div class="tbr"><button class="btn g" onclick="goHome()">← Accueil</button><button class="btn g tth" onclick="toggleTheme()" aria-label="Changer de thème">${curTheme()==="light"?"🌙 Sombre":"☀️ Clair"}</button><button class="btn g" onclick="logout()">Quitter</button></div></div>${tnavHTML()}`;
-}
+function topbarHTML(){const badge=(typeof wgpFormuleBadge==="function"?wgpFormuleBadge(currentEtabId):"");return`<div class="tb noprint">${view==="home"?"<div></div>":`<div class="tbl">${brandHTML()}<span class="tbs">${ETAB.nom||""}</span>${badge?` <span style="margin-left:8px">${badge}</span>`:""}</div>`}<div class="tbr">${view==="home"?"":`<button class="btn g" onclick="goHome()">← Accueil</button>`}<button class="btn g tth" onclick="toggleTheme()" aria-label="Changer de thème">${curTheme()==="light"?"🌙 Sombre":"☀️ Clair"}</button><button class="btn g" onclick="logout()">Quitter</button></div></div>${tnavHTML()}`}
 function heroHTML(){
  const nEl=ST.filter(s=>s.actif!==false).length;
  const nTch=(typeof TCH!=="undefined"&&TCH)?TCH.length:0;
  let nAbs=0;try{if(typeof absToday==="function")nAbs=absToday()}catch(e){}
  const nAlert=0;
  const badge=typeof wgpFormuleBadge==="function"?wgpFormuleBadge(currentEtabId):"";
- const badgeText=String(badge||"").replace(/<[^>]+>/g,"").trim();
- const isPrem=/premium|complet|illimit/i.test(badgeText)||(typeof wgpIsPremium==="function"&&wgpIsPremium(currentEtabId));
+ const isPrem=/premium|complet|illimit/i.test(String(badge||""))||(typeof wgpIsPremium==="function"&&wgpIsPremium(currentEtabId));
  return`<section class="hero">
-  <div class="hero-content">
-   <div class="logo-block"><div class="logo-main">W</div><div class="brand-name">WongoPro</div><div class="brand-sub">Mon Lycée</div></div>
-   <div class="school-badge">● ${isPrem?"PREMIUM":(badgeText||"ÉTABLISSEMENT")}</div>
-   <h1 class="school-name">${esc(ETAB.nom||"Établissement scolaire")}</h1>
-   <p class="school-year">Année scolaire ${esc(String(YEAR))}</p>
-   <div class="year-bar"></div>
-   <p class="welcome-label">Bienvenue dans votre espace</p>
-   <p class="welcome-name">${esc(greetName())}</p>
+  <div class="logo-block">
+    ${ETAB.logo?`<img class="hlogo" src="${ETAB.logo}" alt="" style="height:72px;width:72px;object-fit:contain;border-radius:18px;background:#fff;padding:4px;margin:0 auto 10px;display:block">`:`<div class="logo-main">W</div>`}
+    <div class="brand-name">WongoPro</div>
+    <div class="brand-sub">Mon Lycée</div>
   </div>
+  <div class="school-badge">● ${isPrem?"PREMIUM":(badge?String(badge).replace(/<[^>]+>/g,"").trim()||"ÉTABLISSEMENT":"ÉTABLISSEMENT")}</div>
+  <div class="hname"><span>${ETAB.nom||""}</span></div>
+  <div class="hyr">Année scolaire ${YEAR}</div>
+  <div class="year-bar"></div>
+  <div class="hw">Bienvenue dans votre espace</div>
+  <div class="hm">${greetName()}</div>
  </section>
  <div class="quick-stats">
   <div class="stat-pill"><span class="dot" style="background:#10b981"></span><span class="value">${nEl.toLocaleString("fr-FR")}</span><span class="label">élèves</span></div>
-  <div class="stat-pill"><span class="dot" style="background:#3b82f6"></span><span class="value">${nTch.toLocaleString("fr-FR")}</span><span class="label">enseignants</span></div>
-  <div class="stat-pill"><span class="dot" style="background:#f59e0b"></span><span class="value">${nAbs.toLocaleString("fr-FR")}</span><span class="label">absents aujourd'hui</span></div>
+  <div class="stat-pill"><span class="dot" style="background:#3b82f6"></span><span class="value">${nTch}</span><span class="label">enseignants</span></div>
+  <div class="stat-pill"><span class="dot" style="background:#f59e0b"></span><span class="value">${nAbs}</span><span class="label">absents aujourd'hui</span></div>
   <div class="stat-pill"><span class="dot" style="background:#ef4444"></span><span class="value">${nAlert}</span><span class="label">alertes</span></div>
- </div>`;
-}
+ </div>`}
 function titleOf(){return view==="home"?"Accueil":view==="grp"?sel.g:TT[view]}
 function crumbHTML(){const base=`${ETAB.nom} · Année scolaire ${YEAR}`;if(!tilesOn()||view==="home")return base;
  const g=view==="grp"?sel.g:(NAVG[view]||"Administration"),multi=(groupsOf().find(x=>x.g===g)||{items:[]}).items.length>1;
@@ -1430,25 +1344,20 @@ const GSV={
 def:'<path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>'};
 const gsvg=g=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${GSV[g]||GSV.def}</svg>`;
 VIEWS.home=function(){const gs=groupsOf();
- const locked=[]; /* Les accès affichés respectent les droits et la formule de l'établissement. */
+ const locked=[]; /* formules Basic/Moyen : seules les cartes de la formule sont affichées */
  const lockByG={};
  locked.forEach(k=>{const g=NAVG[k]||"Administration";(lockByG[g]=lockByG[g]||[]).push(k)});
  const extra=Object.keys(lockByG).filter(g=>!gs.some(x=>x.g===g)).map(g=>({g,items:[],locked:lockByG[g]}));
  const all=gs.map(x=>({...x,locked:lockByG[x.g]||[]})).concat(extra);
- return`<div class="modules">${all.map(({g,items,locked:lk})=>{
+ return`<div class="tiles">${all.map(({g,items,locked:lk})=>{
   const has=items.length, nLock=(lk||[]).length;
-  if(!has&&!nLock)return "";
+  if(!has && !nLock) return "";
   const isExam=/exam/i.test(g);
   const go=has?(items.length===1?(isExam&&typeof openWexam==="function"?`openWexam()`:`nav('${items[0][0]}')`):`openGrp('${g}')`):`toast(window.wgpLockMsg||'Formule insuffisante')`;
   const count=has?(items.length>1?items.length+" Rubriques":"Accès Direct"):"Verrouillé";
   const desc=has?(items.length===1?(RDS[items[0][0]]||GDS[g]||""):(GDS[g]||"")):(window.wgpLockMsg||"Non inclus dans votre formule");
-  return`<div class="module-card${isExam?" premium":""}"${NAVKB} onclick="${go}" aria-label="${g}" ${!has?'aria-disabled="true"':''}>
-    <div class="module-icon">${GIC[g]||"📁"}</div>
-    <div class="module-count">${count}${nLock?` · ${nLock} 🔒`:""}</div>
-    <div class="module-title">${g}${!has?' 🔒':''}</div>
-    <div class="module-desc">${desc}</div>
-  </div>`;
- }).join("")}</div><div class="home-footer">WongoPro v${window.WGP_VERSION||"1.0.0"}</div>`};
+  return`<div class="tile${isExam?" premium":""}"${NAVKB} onclick="${go}" aria-label="${g}" style="${!has?'opacity:.72;border-style:dashed':''}"><div class="th"><div class="ti">${gsvg(g)}</div><span class="tn">${count}${nLock?` · ${nLock} 🔒`:""}</span></div><h3>${g}${!has?' 🔒':''}</h3><p>${desc}</p></div>`;
+ }).join("")}</div>`};
 VIEWS.grp=function(){const e=groupsOf().find(x=>x.g===sel.g);if(!e)return"";
  const locked=[];
  const seen=new Set(e.items.map(i=>i[0]));
