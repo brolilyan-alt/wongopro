@@ -381,6 +381,33 @@
       if (r.error) throw new Error(r.error.message);
       return r.data;
     },
+    /* ---- PHASE 2 : messages et justificatifs (parent) ---- */
+    msgEnvoyer: async function (o) {
+      var r = await sb.rpc("msg_envoyer", { p_sujet: o.sujet || "", p_corps: o.corps, p_sid: o.sid || null, p_fil: o.fil || null });
+      if (r.error) throw new Error(r.error.message);
+      return r.data;
+    },
+    msgListe: async function () { var r = await sb.rpc("msg_liste"); if (r.error) throw new Error(r.error.message); return r.data || []; },
+    msgLu: async function (fil) { var r = await sb.rpc("msg_lu", { p_fil: fil }); if (r.error) throw new Error(r.error.message); },
+    justEnvoyer: async function (o) {
+      var r = await sb.rpc("just_envoyer", { p_sid: o.sid, p_key: o.key, p_date: o.date || "", p_mat: o.mat || "", p_motif: o.motif });
+      if (r.error) throw new Error(r.error.message);
+      return r.data;
+    },
+    /* ---- PHASE 2 : côté école (direction, secrétaire général, censeur) ---- */
+    ecoleMsgListe: async function () { var r = await sb.rpc("msg_ecole_liste"); if (r.error) throw new Error(r.error.message); return r.data || []; },
+    ecoleMsgRepondre: async function (fil, corps) {
+      var r = await sb.rpc("msg_ecole_repondre", { p_fil: fil, p_corps: corps });
+      if (r.error) throw new Error(r.error.message);
+      return r.data;
+    },
+    ecoleMsgLu: async function (fil) { var r = await sb.rpc("msg_ecole_lu", { p_fil: fil }); if (r.error) throw new Error(r.error.message); },
+    ecoleJustListe: async function () { var r = await sb.rpc("just_ecole_liste"); if (r.error) throw new Error(r.error.message); return r.data || []; },
+    ecoleJustDecider: async function (id, ok, rep) {
+      var r = await sb.rpc("just_decider", { p_id: id, p_ok: !!ok, p_rep: rep || "" });
+      if (r.error) throw new Error(r.error.message);
+      return r.data;
+    },
     /* Aperçu du code pendant la saisie du nom du lycée (avant création) */
     apercuCode: async function (nom) {
       var r = await sb.rpc("apercu_code", { p_nom: nom });
