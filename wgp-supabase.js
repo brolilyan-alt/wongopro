@@ -408,6 +408,63 @@
       if (r.error) throw new Error(r.error.message);
       return r.data;
     },
+
+    /* ---- PHASE 3 Module A : Ressources pédagogiques (PDF) ---- */
+    resAjouter: async function (o) {
+      var r = await sb.rpc("res_ajouter", {
+        p_classe: o.classe, p_mat: o.mat, p_titre: o.titre,
+        p_consigne: o.consigne || "", p_fichier: o.fichier,
+        p_taille: o.taille | 0, p_date_limite: o.date_limite || null
+      });
+      if (r.error) throw new Error(r.error.message);
+      return r.data;
+    },
+    resModifier: async function (id, o) {
+      var r = await sb.rpc("res_modifier", {
+        p_id: id, p_titre: o.titre, p_consigne: o.consigne || "",
+        p_date_limite: o.date_limite || null
+      });
+      if (r.error) throw new Error(r.error.message);
+    },
+    resSupprimer: async function (id) {
+      var r = await sb.rpc("res_supprimer", { p_id: id });
+      if (r.error) throw new Error(r.error.message);
+      return r.data;
+    },
+    resListeEcole: async function () {
+      var r = await sb.rpc("res_liste_ecole");
+      if (r.error) throw new Error(r.error.message);
+      return r.data || [];
+    },
+    resListeParent: async function () {
+      var r = await sb.rpc("res_liste_parent");
+      if (r.error) throw new Error(r.error.message);
+      return r.data || [];
+    },
+    resChemin: async function (id) {
+      var r = await sb.rpc("res_chemin", { p_id: id });
+      if (r.error) throw new Error(r.error.message);
+      return r.data;
+    },
+    resUpload: async function (path, file) {
+      var r = await sb.storage.from("ressources").upload(path, file, {
+        contentType: "application/pdf",
+        upsert: false
+      });
+      if (r.error) throw new Error(r.error.message || "Échec de l'envoi du fichier");
+      return r.data;
+    },
+    resDeleteFile: async function (path) {
+      if (!path) return;
+      var r = await sb.storage.from("ressources").remove([path]);
+      if (r.error) console.warn("resDeleteFile", r.error);
+    },
+    resSignedUrl: async function (path, seconds) {
+      var r = await sb.storage.from("ressources").createSignedUrl(path, seconds || 60);
+      if (r.error) throw new Error(r.error.message || "URL signée impossible");
+      return r.data && r.data.signedUrl;
+    },
+
     /* Aperçu du code pendant la saisie du nom du lycée (avant création) */
     apercuCode: async function (nom) {
       var r = await sb.rpc("apercu_code", { p_nom: nom });
