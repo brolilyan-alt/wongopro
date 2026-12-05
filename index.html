@@ -7927,7 +7927,7 @@ var CSS=':host{all:initial;display:block;font-family:Inter,system-ui,sans-serif}
 +'.r{--radius:14px;--transition:.25s ease;font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;transition:background var(--transition),color var(--transition)}'
 +'.r[data-theme="dark"]{--bg:#0b1220;--bg-secondary:#111827;--bg-card:#1a2332;--bg-card-hover:#243044;--text:#f1f5f9;--text-muted:#94a3b8;--text-soft:#64748b;--border:rgba(255,255,255,0.08);--primary:#f59e0b;--primary-soft:rgba(245,158,11,0.15);--accent:#3b82f6;--nav-bg:#0f172a;--shadow:0 4px 20px rgba(0,0,0,0.4);--overlay:rgba(11,18,32,0.75)}'
 +'.r[data-theme="light"]{--bg:#f1f5f9;--bg-secondary:#ffffff;--bg-card:#ffffff;--bg-card-hover:#f8fafc;--text:#0f172a;--text-muted:#475569;--text-soft:#64748b;--border:#e2e8f0;--primary:#d97706;--primary-soft:rgba(217,119,6,0.12);--accent:#2563eb;--nav-bg:#0f172a;--shadow:0 4px 20px rgba(0,0,0,0.08);--overlay:rgba(241,245,249,0.85)}'
-+'.navbar{background:var(--nav-bg);border-bottom:2px solid var(--primary);padding:0 24px;height:56px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100}'
++'.flag{height:5px;background:linear-gradient(90deg,#009e60 33.33%,#fcd116 33.33% 66.66%,#3a75c4 66.66%)}.navbar{background:var(--nav-bg);border-bottom:2px solid var(--primary);padding:0 24px;height:56px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100}'
 +'.nav-left{display:flex;align-items:center;gap:4px}.dd{position:relative}'
 +'.nav-item{color:#cbd5e1;text-decoration:none;font-size:14px;font-weight:500;padding:8px 14px;border-radius:6px;transition:all .15s;display:flex;align-items:center;gap:4px;cursor:pointer;background:none;border:none;font-family:inherit}'
 +'.nav-item:hover{color:white;background:rgba(255,255,255,0.08)}.nav-item.active{color:var(--primary);background:rgba(245,158,11,0.12)}.nav-item svg{width:14px;height:14px;opacity:.7}'
@@ -7940,7 +7940,7 @@ var CSS=':host{all:initial;display:block;font-family:Inter,system-ui,sans-serif}
 +'.r[data-theme="light"] .hero-bg{background:linear-gradient(var(--overlay),var(--overlay)),linear-gradient(135deg,#e0e7ff 0%,#fef3c7 50%,#fce7f3 100%)}'
 +'.hero-content{position:relative;z-index:1;text-align:center;margin-bottom:48px}.logo-block{margin-bottom:20px}'
 +'.logo-main{width:72px;height:72px;background:linear-gradient(135deg,#f59e0b,#d97706);border-radius:18px;display:flex;align-items:center;justify-content:center;margin:0 auto 12px;font-size:28px;font-weight:800;color:white;box-shadow:0 8px 24px rgba(245,158,11,0.35)}'
-+'.brand-name{font-size:22px;font-weight:700;letter-spacing:.5px}.brand-sub{font-size:12px;color:var(--text-muted);letter-spacing:2px;text-transform:uppercase;margin-top:2px}'
++'.logo-main.has{background:#fff;padding:6px;box-shadow:0 8px 24px rgba(0,0,0,.3)}.logo-main img{width:100%;height:100%;object-fit:contain;border-radius:10px}.brand-name{font-size:22px;font-weight:700;letter-spacing:.5px}.brand-sub{font-size:12px;color:var(--text-muted);letter-spacing:2px;text-transform:uppercase;margin-top:2px}'
 +'.school-badge{display:inline-flex;align-items:center;gap:8px;background:var(--primary-soft);border:1px solid rgba(245,158,11,0.3);padding:6px 16px;border-radius:30px;font-size:12px;font-weight:600;color:var(--primary);margin:16px 0 12px}'
 +'.school-name{font-size:28px;font-weight:700;margin-bottom:6px;letter-spacing:-.3px}.school-year{font-size:14px;color:var(--text-muted);margin-bottom:20px}'
 +'.year-bar{width:80px;height:3px;background:linear-gradient(90deg,#f59e0b,#3b82f6,#10b981);border-radius:2px;margin:0 auto 24px}'
@@ -7955,6 +7955,22 @@ var CSS=':host{all:initial;display:block;font-family:Inter,system-ui,sans-serif}
 +'.quick-stats{position:relative;z-index:1;display:flex;gap:16px;margin-bottom:36px;flex-wrap:wrap;justify-content:center}'
 +'.stat-pill{background:var(--bg-card);border:1px solid var(--border);border-radius:30px;padding:8px 18px;display:flex;align-items:center;gap:10px;font-size:13px;box-shadow:var(--shadow)}.stat-pill .dot{width:8px;height:8px;border-radius:50%}.stat-pill .value{font-weight:700}.stat-pill .label{color:var(--text-muted)}'
 +'@media(max-width:1100px){.modules{grid-template-columns:repeat(4,1fr)!important}}@media(max-width:700px){.modules{grid-template-columns:repeat(2,1fr)!important}.nav-left{display:none}.school-name{font-size:22px}.welcome-name{font-size:20px}}';
+CSS+='.r{position:relative;isolation:isolate}'
++'.bgi{position:fixed;inset:-12px;z-index:-2;background-position:center top;background-size:cover;background-repeat:no-repeat;opacity:.32;filter:blur(3px) saturate(.75) brightness(.9);pointer-events:none}'
++'.bgo{position:fixed;inset:0;z-index:-1;background:radial-gradient(120% 90% at 50% 25%,rgba(8,17,37,.15) 0,rgba(8,17,37,.78) 100%),linear-gradient(180deg,rgba(8,17,37,.55),rgba(8,17,37,.25) 40%,rgba(8,17,37,.7));pointer-events:none}'
++'.r[data-theme="light"] .bgi{opacity:.42;filter:blur(3px) saturate(.8)}'
++'.r[data-theme="light"] .bgo{background:radial-gradient(120% 90% at 50% 25%,rgba(241,244,250,.35) 0,rgba(241,244,250,.9) 100%),linear-gradient(180deg,rgba(241,244,250,.7),rgba(241,244,250,.35) 40%,rgba(241,244,250,.8))}'
++'.hero{min-height:calc(100vh - 61px)}.hero-content{text-shadow:0 2px 14px rgba(0,0,0,.75);margin-bottom:34px}.r[data-theme="light"] .hero-content{text-shadow:none}'
++'.hlogo{display:block;margin:0 auto 2px;height:104px;width:auto;max-width:90%;object-fit:contain}'
++'.hl2{font-size:10.5px;letter-spacing:3px;text-transform:uppercase;color:#aebcdc;font-weight:700;margin:8px 0 12px}.r[data-theme="light"] .hl2{color:var(--text-muted)}'
++'.elogo{display:block;margin:0 auto 6px;height:62px;width:62px;object-fit:contain;background:#fff;border-radius:50%;padding:4px;box-shadow:0 0 0 2px #e8cb6a}'
++'.school-badge{margin:10px 0 8px}.school-name{font-family:"Source Serif 4","Source Serif Pro",Georgia,serif;font-size:23px;font-weight:700;margin-bottom:2px}.school-year{margin-bottom:0}'
++'.year-bar{width:70px;height:3px;background:linear-gradient(90deg,#009e60 33.3%,#fcd116 33.3% 66.6%,#3a75c4 66.6%);margin:12px auto 11px}'
++'.welcome-label{color:#e8cb6a;letter-spacing:3px;font-size:11.5px;font-weight:700}.r[data-theme="light"] .welcome-label{color:var(--primary)}'
++'.welcome-name{font-family:"Source Serif 4","Source Serif Pro",Georgia,serif;font-size:21px;font-weight:600}'
++'@media(max-width:560px){.hlogo{height:80px}.school-name{font-size:20px}.welcome-name{font-size:19px}}';
+CSS+='.r[data-theme="light"] .hero-content{width:100%;max-width:1280px;background:radial-gradient(120% 90% at 50% 0%,#1b3a7c 0%,#0d2250 60%,#0a1836 100%);border:1px solid rgba(212,175,55,.45);border-radius:14px;padding:14px 16px 18px;box-shadow:0 10px 30px rgba(13,34,80,.22);color:#fff;text-shadow:0 2px 14px rgba(0,0,0,.75)}'
++'.r[data-theme="light"] .hero-content .school-name,.r[data-theme="light"] .hero-content .welcome-name{color:#fff}.r[data-theme="light"] .hero-content .school-year{color:#c8d3ec}.r[data-theme="light"] .hero-content .hl2{color:#aebcdc}.r[data-theme="light"] .hero-content .welcome-label{color:#e8cb6a}.r[data-theme="light"] .hero-content .school-badge{color:#e8cb6a}';
 var IC={"Pilotage":"📊","Élèves":"🎓","Organisation":"🏫","Pédagogie":"📖","Vie scolaire":"📅","Administration":"⚙️","Orientation":"🧭","Finances":"💰","WongoPro Exam":"🔒"};
 var CH='<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" width="12" height="12"><path d="M19 9l-7 7-7-7"/></svg>';
 var esc=function(t){return String(t==null?"":t).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})};
@@ -7965,10 +7981,15 @@ function stats(){var el=0,en=0,ab=0,al=0,td=new Date().toISOString().slice(0,10)
  try{en=TCH.length}catch(e){}
  try{APP.forEach(function(a){if(a&&a.date===td&&a.st==="A"){if(!seen[a.sid]){seen[a.sid]=1;ab++}if(!a.just)al++}})}catch(e){}
  return[["#10b981",el.toLocaleString("fr-FR").replace(/\u202f/g," "),"élèves"],["#3b82f6",en,"enseignants"],["#f59e0b",ab,"absents aujourd'hui"],["#ef4444",al,"alertes"]]}
+function wl(){try{return WGP_LOGO}catch(e){return""}}
+function elogo(){var l="";try{l=ETAB.logo||""}catch(e){}return l?'<img class="elogo" src="'+esc(l)+'" alt="">':""}
+function logoZone(){var l="";try{l=ETAB.logo||""}catch(e){}return l?'<div class="logo-main has"><img src="'+esc(l)+'" alt=""></div>':'<div class="logo-main">W</div>'}
 function bg(){try{return ETAB.fond||WGP_BG}catch(e){return""}}
 function formule(){try{var f=wgpFormuleOf(currentEtabId);if(f&&f.nom)return String(f.nom).toUpperCase()}catch(e){}return"PREMIUM"}
+var OR=["Pilotage","Élèves","Organisation","Pédagogie","Orientation","Vie scolaire","Administration","Finances"],rk=function(g){var i=OR.indexOf(g);return g==="WongoPro Exam"?99:i<0?50:i};
+function groups(){return groupsOf().slice().sort(function(a,b){return rk(a.g)-rk(b.g)})}
 function render(){
- var th=curTheme(),OR=["Pilotage","Élèves","Organisation","Pédagogie","Orientation","Vie scolaire","Administration","Finances"],rk=function(g){var i=OR.indexOf(g);return g==="WongoPro Exam"?99:i<0?50:i},G=groupsOf().slice().sort(function(a,b){return rk(a.g)-rk(b.g)}),mods=G.filter(function(x){return x.items.length}),exam=null,reg=[];
+ var th=curTheme(),OR2=["Pilotage","Élèves","Organisation","Pédagogie","Orientation","Vie scolaire","Administration","Finances"],G=groups(),mods=G.filter(function(x){return x.items.length}),exam=null,reg=[];
  mods.forEach(function(x){if(x.g==="WongoPro Exam")exam=x;else reg.push(x)});
  var all=exam?reg.concat([exam]):reg,n=all.length,cols=Math.max(1,n<=8?n:Math.ceil(n/2));
  var navG=G.map(function(x){if(x.g==="WongoPro Exam"||x.items.length===1){var k=x.items[0][0];return'<button class="nav-item" data-a="nav" data-v="'+esc(k)+'">'+esc(x.g==="WongoPro Exam"?x.g:x.items[0][1])+"</button>"}
@@ -7976,8 +7997,8 @@ function render(){
  var cards=all.map(function(x){var one=x.items.length===1,pre=x.g==="WongoPro Exam",ds=pre||one?((typeof RDS!=="undefined"&&RDS[x.items[0][0]])||GDS[x.g]||""):(GDS[x.g]||"");if(!ds&&x.g==="Finances")ds="Recettes, dépenses, vacations, salaires et paiements";
   return'<div class="module-card'+(pre?" premium":"")+'" tabindex="0" role="button" data-a="'+(one?"nav":"grp")+'" data-v="'+esc(one?x.items[0][0]:x.g)+'"><div class="module-icon">'+(IC[x.g]||(typeof GIC!=="undefined"&&GIC[x.g])||"📁")+'</div><div class="module-count">'+(pre||one?"Accès Direct":x.items.length+" Rubriques")+'</div><div class="module-title">'+esc(x.g)+'</div><div class="module-desc">'+esc(ds)+"</div></div>"}).join("");
  var st=stats().map(function(s){return'<div class="stat-pill"><span class="dot" style="background:'+s[0]+'"></span><span class="value">'+s[1]+'</span><span class="label">'+s[2]+"</span></div>"}).join("");
- R.innerHTML="<style>"+CSS+'</style><div class="r" data-theme="'+th+'"><nav class="navbar"><div class="nav-left"><button class="nav-item active" data-a="home"><svg fill="currentColor" viewBox="0 0 20 20"><path d="M10.707 2.293a1 1 0 00-1.414 0l-7 7a1 1 0 001.414 1.414L4 10.414V17a1 1 0 001 1h2a1 1 0 001-1v-2a1 1 0 011-1h2a1 1 0 011 1v2a1 1 0 001 1h2a1 1 0 001-1v-6.586l.293.293a1 1 0 001.414-1.414l-7-7z"/></svg> Accueil</button>'+navG+'</div><div class="nav-right"><button class="btn-theme" data-a="theme"><span>'+(th==="light"?"🌙":"☀️")+"</span><span>"+(th==="light"?"Sombre":"Clair")+'</span></button><button class="btn-quit" data-a="out">Quitter</button></div></nav>'
- +'<section class="hero"><div class="hero-bg" style="background-image:linear-gradient(var(--overlay),var(--overlay)),url('+esc(bg())+');background-size:cover;background-position:center top"></div><div class="hero-content"><div class="logo-block"><div class="logo-main">W</div><div class="brand-name">WongoPro</div><div class="brand-sub">Mon Lycée</div></div><div class="school-badge">● '+esc(formule())+'</div><h1 class="school-name">'+esc(String(ETAB.nom||"").toUpperCase())+'</h1><p class="school-year">Année scolaire '+esc(YEAR)+'</p><div class="year-bar"></div><p class="welcome-label">Bienvenue dans votre espace</p><p class="welcome-name">'+esc(greetName())+'</p></div>'
+ R.innerHTML="<style>"+CSS+'</style><div class="r" data-theme="'+th+'"><div class="flag"></div><nav class="navbar"><div class="nav-left"><button class="nav-item active" data-a="home"><svg fill="currentColor" viewBox="0 0 20 20"><path d="M10.707 2.293a1 1 0 00-1.414 0l-7 7a1 1 0 001.414 1.414L4 10.414V17a1 1 0 001 1h2a1 1 0 001-1v-2a1 1 0 011-1h2a1 1 0 011 1v2a1 1 0 001 1h2a1 1 0 001-1v-6.586l.293.293a1 1 0 001.414-1.414l-7-7z"/></svg> Accueil</button>'+navG+'</div><div class="nav-right"><button class="btn-theme" data-a="theme"><span>'+(th==="light"?"🌙":"☀️")+"</span><span>"+(th==="light"?"Sombre":"Clair")+'</span></button><button class="btn-quit" data-a="out">Quitter</button></div></nav>'
+ +'<div class="bgi" style="background-image:url('+esc(bg())+')"></div><div class="bgo"></div><section class="hero"><div class="hero-content"><img class="hlogo" src="'+esc(wl())+'" alt="WonGoPro"><div class="hl2">Mon lycée</div>'+elogo()+'<div class="school-badge">● '+esc(formule())+'</div><h1 class="school-name">'+esc(ETAB.nom||"")+'</h1><p class="school-year">Année scolaire '+esc(YEAR)+'</p><div class="year-bar"></div><p class="welcome-label">Bienvenue dans votre espace</p><p class="welcome-name">'+esc(greetName())+'</p></div>'
  +(role==='parent'?'':'<div class="quick-stats">'+st+'</div>')+'<div class="modules" style="grid-template-columns:repeat('+cols+',1fr)">'+cards+'</div><div class="footer">WongoPro v1.0.0</div></section></div>'}
 R.addEventListener("click",function(e){var t=e.target.closest("[data-a]");if(!t)return;var a=t.getAttribute("data-a"),v=t.getAttribute("data-v");
  if(a==="nav")nav(v);else if(a==="grp")openGrp(v);else if(a==="home")goHome();else if(a==="theme")toggleTheme();else if(a==="out")logout()});
@@ -7985,8 +8006,45 @@ R.addEventListener("keydown",function(e){if((e.key==="Enter"||e.key===" ")&&e.ta
 function sync(){var on=false;try{on=role!=="prof"&&view==="home"&&tilesOn()}catch(e){}
  if(on){try{render();host.hidden=false;document.body.style.overflow="hidden"}catch(e){host.hidden=true;document.body.style.overflow=""}}
  else if(!host.hidden){host.hidden=true;R.innerHTML="";document.body.style.overflow=""}}
-var _d=window.draw;window.draw=function(){var r=_d.apply(this,arguments);sync();return r};
-var _l=window.logout;window.logout=function(){host.hidden=true;R.innerHTML="";document.body.style.overflow="";return _l.apply(this,arguments)};
+
+var TH=`
+html.wh.wh{--bg:#0b1220;--bg2:#111827;--card:#1a2332;--tx:#f1f5f9;--mu:#94a3b8;--gold:#f59e0b;--gold-l:#fbbf24;--bd:rgba(255,255,255,.1);--line:rgba(255,255,255,.08);--navy:#0f172a;--navy2:#1a2332;--p-bg:#0b1220;--p-card:#1a2332;--p-card2:#1a2332;--p-tx:#f1f5f9;--p-head:#f1f5f9;--p-acc:#f59e0b;--p-th:#111827;--p-thx:#f59e0b;--p-thb:rgba(255,255,255,.12);--p-line:rgba(255,255,255,.08);--p-bd:rgba(255,255,255,.1);--p-inp:#0f172a;--p-hov:rgba(255,255,255,.04);--p-chip:#243044;--p-shadow:0 4px 20px rgba(0,0,0,.4)}
+html.wh.wh[data-theme="light"]{--bg:#f1f5f9;--bg2:#fff;--card:#fff;--tx:#0f172a;--mu:#475569;--gold:#d97706;--gold-l:#f59e0b;--bd:#e2e8f0;--line:#e2e8f0;--navy:#0f172a;--navy2:#1e293b;--p-bg:#f1f5f9;--p-card:#fff;--p-card2:#fff;--p-tx:#0f172a;--p-head:#0f172a;--p-acc:#d97706;--p-th:#f1f5f9;--p-thx:#0f172a;--p-thb:#e2e8f0;--p-line:#e2e8f0;--p-bd:#e2e8f0;--p-inp:#fff;--p-hov:rgba(15,23,42,.04);--p-chip:#e2e8f0;--p-shadow:0 4px 20px rgba(0,0,0,.08)}
+html.wh.wh,html.wh.wh body{background:var(--bg)!important;color:var(--tx);font-family:Inter,system-ui,sans-serif}
+html.wh.wh{--serif:Inter,system-ui,sans-serif;--sans:Inter,system-ui,sans-serif}
+html.wh.wh body::before,html.wh.wh body::after{display:none!important}
+html.wh.wh .btn{background:#f59e0b;border-color:#f59e0b;color:#0b1220;box-shadow:none;text-shadow:none;border-radius:8px}
+html.wh.wh[data-theme="light"] .btn{background:#d97706;border-color:#d97706;color:#fff}
+html.wh.wh .btn.g,html.wh.wh[data-theme="light"] .btn.g{background:transparent;color:var(--gold);border:1px solid var(--gold)}
+html.wh.wh .card{background:var(--card);border:1px solid var(--bd);border-radius:14px;box-shadow:var(--p-shadow)}
+html.wh.wh .tile{background:var(--card);border:1px solid var(--bd);border-radius:14px;box-shadow:var(--p-shadow)}
+html.wh.wh .tile:hover,html.wh.wh .tile:focus-visible{background:var(--bg2);border-color:var(--gold);box-shadow:0 8px 28px rgba(245,158,11,.15)}
+html.wh.wh .tile .ti{background:rgba(245,158,11,.15);color:var(--gold);border-color:transparent}
+html.wh.wh .tile:hover .ti{background:var(--gold);color:#fff}
+html.wh.wh .top{border-bottom:1px solid var(--bd)}html.wh.wh .who{border-left-color:var(--gold)}
+html.wh.wh .crumb .bc{color:var(--gold);border-bottom-color:var(--gold)}
+.wnav{background:#0f172a;border-bottom:2px solid var(--gold);height:56px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:60;margin:0 calc(-1*clamp(14px,2.2vw,40px)) 18px;padding:0 24px;font-family:Inter,system-ui,sans-serif}
+.wnav .wl,.wnav .wr{display:flex;align-items:center;gap:4px}.wnav .wr{gap:10px}.wnav .wd{position:relative}
+.wnav .wi{color:#cbd5e1;font:500 14px Inter,system-ui,sans-serif;padding:8px 14px;border-radius:6px;display:flex;align-items:center;gap:4px;cursor:pointer;background:none;border:none;transition:all .15s;white-space:nowrap}
+.wnav .wi:hover{color:#fff;background:rgba(255,255,255,.08)}.wnav .wi.on{color:var(--gold);background:rgba(245,158,11,.12)}
+.wnav .wm{display:none;position:absolute;top:100%;left:0;min-width:240px;max-height:70vh;overflow:auto;background:#0f172a;border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:6px;z-index:70;box-shadow:0 12px 28px rgba(0,0,0,.4)}
+.wnav .wd:hover .wm,.wnav .wd:focus-within .wm{display:block}
+.wnav .wm button{display:block;width:100%;text-align:left;color:#cbd5e1;font:500 13px Inter,system-ui,sans-serif;padding:9px 12px;border:none;background:none;border-radius:6px;cursor:pointer}
+.wnav .wm button:hover{background:rgba(255,255,255,.08);color:#fff}.wnav .wm button.on{color:var(--gold)}
+.wnav .wb{display:flex;align-items:center;gap:6px;padding:7px 14px;border-radius:8px;font:500 13px Inter,system-ui,sans-serif;cursor:pointer;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.06);color:#e2e8f0}
+.wnav .wb:hover{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.25)}
+@media(max-width:700px){.wnav .wd,.wnav .wi.nh{display:none}.wnav{padding:0 12px}}@media print{.wnav{display:none!important}}`;
+var st=document.createElement("style");st.id="wh-theme";st.textContent=TH;document.head.appendChild(st);
+function navHtml(){var q=function(x){return JSON.stringify(x).replace(/"/g,"&quot;")},bt=function(k,n){return'<button class="wi nh'+(k===view?" on":"")+'" onclick="nav('+q(k)+')">'+esc(n)+"</button>"};
+ var g=groups().map(function(x){var act=x.items.some(function(i){return i[0]===view})||(view==="grp"&&sel.g===x.g);
+  if(x.g==="WongoPro Exam"||x.items.length===1)return'<button class="wi nh'+(act?" on":"")+'" onclick="nav('+q(x.items[0][0])+')">'+esc(x.g==="WongoPro Exam"?x.g:x.items[0][1])+"</button>";
+  return'<div class="wd"><button class="wi'+(act?" on":"")+'" onclick="openGrp('+q(x.g)+')">'+esc(x.g)+" "+CH+'</button><div class="wm">'+x.items.map(function(i){return'<button class="'+(i[0]===view?"on":"")+'" onclick="nav('+q(i[0])+')">'+esc(i[1])+"</button>"}).join("")+"</div></div>"}).join("");
+ var t=curTheme();return'<div class="wnav noprint"><div class="wl"><button class="wi'+(view==="home"?" on":"")+'" onclick="goHome()">🏠 Accueil</button>'+g+'</div><div class="wr"><button class="wb" onclick="toggleTheme()">'+(t==="light"?"🌙 Sombre":"☀️ Clair")+'</button><button class="wb" onclick="logout()">Quitter</button></div></div>'}
+var _tb=window.topbarHTML;window.topbarHTML=function(){return role==="prof"||isExam()?_tb.apply(this,arguments):navHtml()};
+function isExam(){try{return view==="wexam"||(view==="grp"&&sel.g==="WongoPro Exam")||NAVG[view]==="WongoPro Exam"}catch(e){return false}}
+function flag(){var on=false;try{on=!!role&&role!=="prof"&&tilesOn()&&!isExam()}catch(e){}document.documentElement.classList.toggle("wh",on)}
+var _d=window.draw;window.draw=function(){flag();var r=_d.apply(this,arguments);sync();return r};
+var _l=window.logout;window.logout=function(){document.documentElement.classList.remove("wh");host.hidden=true;R.innerHTML="";document.body.style.overflow="";return _l.apply(this,arguments)};
 })();
 </script>
 </body></html>
