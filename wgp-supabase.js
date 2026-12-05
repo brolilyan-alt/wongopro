@@ -383,7 +383,7 @@
     },
     /* ---- PHASE 2 : messages et justificatifs (parent) ---- */
     msgEnvoyer: async function (o) {
-      var r = await sb.rpc("msg_envoyer", { p_sujet: o.sujet || "", p_corps: o.corps, p_sid: o.sid || null, p_fil: o.fil || null });
+      var r = await sb.rpc("msg_envoyer", { p_sujet: o.sujet || "", p_corps: o.corps, p_sid: o.sid || null, p_fil: o.fil || null, p_dest: o.dest || "proviseur" });
       if (r.error) throw new Error(r.error.message);
       return r.data;
     },
@@ -402,15 +402,35 @@
       return r.data;
     },
     ecoleMsgLu: async function (fil) { var r = await sb.rpc("msg_ecole_lu", { p_fil: fil }); if (r.error) throw new Error(r.error.message); },
-    /* Direction / sg / censeur : initier un message vers une ou plusieurs familles (via sid élèves) */
-    ecoleMsgEnvoyer: async function (o) {
-      var r = await sb.rpc("msg_ecole_envoyer", {
-        p_sujet: o.sujet || "", p_corps: o.corps || "",
-        p_sids: o.sids || [], p_urgent: !!o.urgent
-      });
+    /* Direction / sg / censeur : écrire en premier à une ou plusieurs familles (un fil par famille) */
+    ecoleMsgNouveau: async function (o) {
+      var r = await sb.rpc("msg_ecole_nouveau", { p_sujet: o.sujet || "", p_corps: o.corps || "", p_sids: o.sids || [] });
       if (r.error) throw new Error(r.error.message);
       return r.data;
     },
+    ecoleMsgTransferer: async function (fil, dest) {
+      var r = await sb.rpc("msg_ecole_transferer", { p_fil: fil, p_dest: dest });
+      if (r.error) throw new Error(r.error.message);
+    },
+    /* ---- COMMUNICATION : convocations ---- */
+    convVue: async function (id) { var r = await sb.rpc("conv_vue", { p_id: id }); if (r.error) throw new Error(r.error.message); },
+    convRepondre: async function (id, action, motif) {
+      var r = await sb.rpc("conv_repondre", { p_id: id, p_action: action, p_motif: motif || "" });
+      if (r.error) throw new Error(r.error.message);
+      return r.data;
+    },
+    ecoleConvCreer: async function (o) {
+      var r = await sb.rpc("conv_creer", { p_sids: o.sids || [], p_objet: o.objet || "", p_motif: o.motif || "", p_date: o.date, p_heure: o.heure || "", p_lieu: o.lieu || "", p_urgence: o.urgence || "normal" });
+      if (r.error) throw new Error(r.error.message);
+      return r.data;
+    },
+    ecoleConvListe: async function () { var r = await sb.rpc("conv_ecole_liste"); if (r.error) throw new Error(r.error.message); return r.data || []; },
+    ecoleConvProposer: async function (id, o) {
+      var r = await sb.rpc("conv_proposer", { p_id: id, p_date: o.date, p_heure: o.heure || "", p_lieu: o.lieu || "", p_msg: o.msg || "" });
+      if (r.error) throw new Error(r.error.message);
+    },
+    ecoleConvMaintenir: async function (id, msg) { var r = await sb.rpc("conv_maintenir", { p_id: id, p_msg: msg || "" }); if (r.error) throw new Error(r.error.message); },
+    ecoleConvAnnuler: async function (id, msg) { var r = await sb.rpc("conv_annuler", { p_id: id, p_msg: msg || "" }); if (r.error) throw new Error(r.error.message); },
     ecoleJustListe: async function () { var r = await sb.rpc("just_ecole_liste"); if (r.error) throw new Error(r.error.message); return r.data || []; },
     ecoleJustDecider: async function (id, ok, rep) {
       var r = await sb.rpc("just_decider", { p_id: id, p_ok: !!ok, p_rep: rep || "" });
