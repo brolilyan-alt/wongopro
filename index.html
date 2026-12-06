@@ -1097,7 +1097,7 @@ main.enter>*:nth-child(2){animation-delay:.04s}main.enter>*:nth-child(3){animati
 </div>
 
 </div>
-<div class="lg-copy"><span>© 2026 WongoPro. Tous droits réservés.</span><a href="#" onclick="showAdminPanel();return false;">Administrateur de la plateforme</a></div></div>
+<div class="lg-copy"><span>© 2026 WongoPro. Tous droits réservés.</span></div></div>
 </div>
 <div id="app" hidden><nav id="nav"></nav><main id="main"></main></div>
 <div id="plat" hidden></div>
@@ -8550,4 +8550,5 @@ try{new MutationObserver(function(){var a=document.getElementById("app");if(!hos
   if (typeof _t === "function") window.toast = function (m) { try { if (window.WGPSupabase && WGPSupabase.offline && WGPSupabase.offline.justQueued()) m = "⏳ Hors ligne : enregistré, envoi dès le retour du réseau"; } catch (e) {} return _t.call(this, m); };
 })();
 </script>
+<script>(function(){function g(){var h=location.hash.toLowerCase(),q=new URLSearchParams(location.search);if(h==="#admin"||q.has("admin")){try{showAdminPanel()}catch(e){setTimeout(g,300)}}}if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",g);else g();window.addEventListener("hashchange",g)})();</script>
 </body></html>
