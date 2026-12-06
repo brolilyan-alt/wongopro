@@ -70,6 +70,186 @@
   function managed(k) { return k.indexOf(DATA_PREFIX) === 0 || k === REG_KEY || KV_RE.test(k); }
   function isAdmin() { return !!(ctx && ctx.admin); }
 
+  /* =====================================================================
+     MODE HORS LIGNE (direction uniquement)
+     - copie locale des données (IndexedDB) ; modifications jamais perdues
+     - envoi automatique au retour du réseau, avec FUSION (n'écrase pas le travail des collègues)
+     - connexion hors ligne par mot de passe (après une 1re connexion en ligne sur l'appareil)
+     - actions de messagerie / convocations mises en file d'attente
+     ===================================================================== */
+  var OFF = { pwdMem: null, dirty: {}, kvq: {}, outbox: [], base: {}, lists: {}, netDown: false, syncing: false, needLogin: false, session: "", lastSync: 0, queuedAt: 0, listeners: [] };
+  var ACTIVE_KEY = "wgp_off_active";
+  function delay(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function isNetErr(e) {
+    var m = String((e && (e.message || e.error_description)) || e || "");
+    return !navigator.onLine || (e && e.status === 0) || /failed to fetch|fetch failed|networkerror|network request failed|load failed|timed? ?out|aborted|err_internet|connexion au serveur impossible|connexion impossible/i.test(m);
+  }
+  function probe() {
+    var ctl = new AbortController(), tm = setTimeout(function () { ctl.abort(); }, 4000);
+    return fetch(CFG.url.replace(/\/+$/, "") + "/auth/v1/health", { mode: "no-cors", cache: "no-store", signal: ctl.signal })
+      .then(function () { clearTimeout(tm); return true; }, function () { clearTimeout(tm); return false; });
+  }
+  /* ---------- IndexedDB ---------- */
+  var idbP = null;
+  function idb() {
+    if (idbP) return idbP;
+    idbP = new Promise(function (res, rej) {
+      var q = indexedDB.open("wgp_offline", 1);
+      q.onupgradeneeded = function () { q.result.createObjectStore("kv"); };
+      q.onsuccess = function () { res(q.result); };
+      q.onerror = function () { rej(q.error); };
+    });
+    return idbP;
+  }
+  function idbGet(k) { return idb().then(function (d) { return new Promise(function (res, rej) { var r = d.transaction("kv").objectStore("kv").get(k); r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); }; }); }); }
+  function idbSet(k, v) { return idb().then(function (d) { return new Promise(function (res, rej) { var t = d.transaction("kv", "readwrite"); t.objectStore("kv").put(v, k); t.oncomplete = function () { res(); }; t.onerror = function () { rej(t.error); }; }); }); }
+  /* ---------- état + persistance ---------- */
+  function persistable() { return !!(ctx && ctx.profil && ctx.etab && !ctx.admin && !ctx.parent && !ctx.mustChange && ctx.profil.role === "direction"); }
+  var persistT = null;
+  function persistSoon() { if (!persistable()) return; clearTimeout(persistT); persistT = setTimeout(persistNow, 400); }
+  function persistNow() {
+    if (!persistable()) return Promise.resolve();
+    var st = { cache: cache, ctx: { profil: ctx.profil, etab: ctx.etab, abo: ctx.abo }, base: OFF.base, dirty: OFF.dirty, kvq: OFF.kvq, outbox: OFF.outbox, lists: OFF.lists, t: Date.now() };
+    return idbSet("state:" + ctx.profil.user_id, st).catch(function () {});
+  }
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") persistNow(); });
+  window.addEventListener("pagehide", function () { persistNow(); });
+  function pendingCount() { var n = OFF.outbox.length + Object.keys(OFF.kvq).length; Object.keys(OFF.dirty).forEach(function (k) { if (OFF.dirty[k] === 2) n++; }); return n; }
+  function offState() {
+    return { enabled: persistable(), online: navigator.onLine && !OFF.netDown, pending: pendingCount(), syncing: OFF.syncing, needLogin: OFF.needLogin,
+             offlineSession: !!OFF.session, last: OFF.lastSync, items: OFF.outbox.map(function (o) { return o.label || o.name; }) };
+  }
+  function emit() { var s = offState(); OFF.listeners.forEach(function (f) { try { f(s); } catch (e) {} }); }
+  window.addEventListener("online", function () { OFF.netDown = false; emit(); tryAuto(); });
+  window.addEventListener("offline", function () { OFF.netDown = true; emit(); });
+  /* ---------- fusion à 3 voies (base = dernier état connu du serveur, ours = local, theirs = serveur actuel) ---------- */
+  function same(a, b) { return canon(a) === canon(b); }
+  function isObj(x) { return x && typeof x === "object" && !Array.isArray(x); }
+  function idOf(x) { return isObj(x) ? (x.id != null ? "i:" + x.id : x.ref != null ? "r:" + x.ref : x.key != null ? "k:" + x.key : null) : null; }
+  function merge(b, o, t) {
+    if (same(o, t)) return o;
+    if (same(b, o)) return t;
+    if (same(b, t)) return o;
+    if (isObj(o) && isObj(t)) {
+      var bb = isObj(b) ? b : {}, out = {}, ks = {};
+      Object.keys(o).concat(Object.keys(t), Object.keys(bb)).forEach(function (k) { ks[k] = 1; });
+      Object.keys(ks).forEach(function (k) {
+        var inO = k in o, inT = k in t, inB = k in bb;
+        if (inO && inT) out[k] = merge(bb[k], o[k], t[k]);
+        else if (inO) { if (!inB || !same(bb[k], o[k])) out[k] = o[k]; }
+        else if (inT) { if (!inB || !same(bb[k], t[k])) out[k] = t[k]; }
+      });
+      return out;
+    }
+    if (Array.isArray(o) && Array.isArray(t)) return mergeArr(Array.isArray(b) ? b : [], o, t);
+    return o;
+  }
+  function mergeArr(b, o, t) {
+    var key = function (x, i, side) { var k = idOf(x); return k || ("j:" + canon(x)); };
+    var mb = {}, mo = {}, mt = {}, order = [], seen = {};
+    b.forEach(function (x, i) { mb[key(x)] = x; });
+    o.forEach(function (x, i) { mo[key(x)] = x; });
+    t.forEach(function (x, i) { var k = key(x); mt[k] = x; if (!seen[k]) { seen[k] = 1; order.push(k); } });
+    o.forEach(function (x) { var k = key(x); if (!seen[k]) { seen[k] = 1; order.push(k); } });
+    var out = [];
+    order.forEach(function (k) {
+      var inB = k in mb, inO = k in mo, inT = k in mt;
+      if (inO && inT) out.push(isObj(mo[k]) && isObj(mt[k]) ? merge(inB ? mb[k] : {}, mo[k], mt[k]) : mo[k]);
+      else if (inO) { if (!inB || !same(mb[k], mo[k])) out.push(mo[k]); }           /* ajouté/modifié chez nous ; sinon supprimé côté serveur */
+      else if (inT) { if (!inB || !same(mb[k], mt[k])) out.push(mt[k]); }           /* ajouté/modifié chez eux ; sinon supprimé chez nous */
+    });
+    return out;
+  }
+  /* ---------- envoi des données avec reprise ---------- */
+  async function syncData(id) {
+    var key = DATA_PREFIX + id, r;
+    try { r = await sb.from("etab_data").select("data").eq("etab_id", id).single(); } catch (e) { r = { error: e }; }
+    if (r.error || !r.data) { if (isNetErr(r.error || {})) { OFF.netDown = true; } else { OFF.needLogin = true; } emit(); return false; }
+    var theirs = r.data.data || {}, ours = {}, base = {};
+    try { ours = JSON.parse(cache[key] || "{}"); } catch (e) {}
+    try { base = JSON.parse(OFF.base[id] || "{}"); } catch (e) {}
+    var s = JSON.stringify(merge(base, ours, theirs)), u;
+    try { u = await sb.from("etab_data").update({ data: JSON.parse(stripHashes(s)) }).eq("etab_id", id); } catch (e) { u = { error: e }; }
+    if (u.error) { if (isNetErr(u.error)) OFF.netDown = true; else say("Synchronisation impossible (" + (u.error.message || "erreur") + ")."); emit(); return false; }
+    cache[key] = s; OFF.base[id] = s; delete OFF.dirty[id]; OFF.netDown = false;
+    persistSoon(); emit();
+    try { Store.load(); draw(); } catch (e) {}
+    return true;
+  }
+  async function syncKv() {
+    var ks = Object.keys(OFF.kvq);
+    for (var i = 0; i < ks.length; i++) {
+      var k = ks[i], v = OFF.kvq[k], r;
+      try { r = v === null ? await sb.from("etab_kv").delete().eq("etab_id", ctx.etab.id).eq("key", k) : await sb.from("etab_kv").upsert({ etab_id: ctx.etab.id, key: k, value: v }, { onConflict: "etab_id,key" }); } catch (e) { r = { error: e }; }
+      if (r.error) { if (isNetErr(r.error)) { OFF.netDown = true; return false; } console.error("sync kv", k, r.error); }
+      delete OFF.kvq[k];
+    }
+    return true;
+  }
+  function queueKv(k, v) { OFF.kvq[k] = v; OFF.netDown = true; persistSoon(); emit(); }
+  async function flushOutbox() {
+    while (OFF.outbox.length) {
+      var it = OFF.outbox[0];
+      try { await ORIG[it.name].apply(null, it.args); }
+      catch (e) {
+        if (isNetErr(e)) { OFF.netDown = true; emit(); return false; }
+        OFF.outbox.shift(); persistSoon(); emit();
+        say("Une action en attente a été refusée par le serveur : " + (e && e.message || "erreur"));
+        continue;
+      }
+      OFF.outbox.shift(); persistSoon(); emit();
+    }
+    return true;
+  }
+  async function syncAll() {
+    if (OFF.syncing || !persistable()) return;
+    OFF.syncing = true; emit();
+    try {
+      var s = null; try { s = (await sb.auth.getSession()).data.session; } catch (e) {}
+      if (!s && OFF.pwdMem) {   /* connexion hors ligne : on rouvre la session avec le mot de passe gardé en mémoire (jamais écrit sur l'appareil) */
+        try { var lr = await sb.auth.signInWithPassword({ email: loginEmail(OFF.pwdMem.x), password: OFF.pwdMem.pwd }); if (!lr.error) s = lr.data && lr.data.session; else if (isNetErr(lr.error)) { OFF.netDown = true; return; } } catch (e) {}
+      }
+      if (!s) { OFF.needLogin = true; return; }
+      OFF.needLogin = false;
+      var ids = Object.keys(OFF.dirty).filter(function (k) { return OFF.dirty[k] === 2; });
+      for (var i = 0; i < ids.length; i++) { if (!(await syncData(ids[i]))) return; }
+      if (!(await syncKv())) return;
+      if (!(await flushOutbox())) return;
+      OFF.lastSync = Date.now(); OFF.netDown = false;
+    } finally { OFF.syncing = false; persistSoon(); emit(); }
+  }
+  async function tryAuto() {
+    if (OFF.syncing || !persistable() || (!pendingCount() && !OFF.netDown)) return;
+    if (!(await probe())) { OFF.netDown = true; emit(); return; }
+    OFF.netDown = false; await syncAll();
+  }
+  setInterval(tryAuto, 20000);
+  /* ---------- connexion hors ligne (condensé du mot de passe, jamais le mot de passe) ---------- */
+  function b64(buf) { var s = ""; new Uint8Array(buf).forEach(function (b) { s += String.fromCharCode(b); }); return btoa(s); }
+  async function pbk(pwd, salt) {
+    var k = await crypto.subtle.importKey("raw", new TextEncoder().encode(pwd), "PBKDF2", false, ["deriveBits"]);
+    return b64(await crypto.subtle.deriveBits({ name: "PBKDF2", salt: salt, iterations: 120000, hash: "SHA-256" }, k, 256));
+  }
+  async function storeCred(x, pwd) {
+    try { var salt = crypto.getRandomValues(new Uint8Array(16)); await idbSet("cred:" + loginEmail(x), { uid: ctx.profil.user_id, salt: b64(salt), hash: await pbk(pwd, salt) }); } catch (e) {}
+  }
+  async function checkCred(x, pwd) {
+    var c = null; try { c = await idbGet("cred:" + loginEmail(x)); } catch (e) {}
+    if (!c) return null;
+    var salt = Uint8Array.from(atob(c.salt), function (ch) { return ch.charCodeAt(0); });
+    return (await pbk(pwd, salt)) === c.hash ? c : false;
+  }
+  async function offlineEnter(uid) {
+    var st = null; try { st = await idbGet("state:" + uid); } catch (e) {}
+    if (!st || !st.ctx || !st.ctx.etab) return null;
+    cache = st.cache || {}; OFF.base = st.base || {}; OFF.dirty = st.dirty || {}; OFF.kvq = st.kvq || {}; OFF.outbox = st.outbox || []; OFF.lists = st.lists || {};
+    ctx = { profil: st.ctx.profil, etab: st.ctx.etab, abo: st.ctx.abo, admin: false, offline: true };
+    OFF.session = "offline"; OFF.netDown = true;
+    try { localStorage.setItem(ACTIVE_KEY, uid); } catch (e) {}
+    WGPStore.setBackend(backend, "supabase");
+    emit(); return ctx;
+  }
+
   /* ---------- écritures en arrière-plan, regroupées ---------- */
   function schedule(k, fn) { pending[k] = fn; clearTimeout(timers[k]); timers[k] = setTimeout(function () { run(k); }, 800); }
   function run(k) { var f = pending[k]; if (!f) return Promise.resolve(); delete pending[k]; clearTimeout(timers[k]); return f(); }
@@ -79,8 +259,13 @@
 
   async function pushData(id, v) {
     if (!ctx || !id) return;
-    var r = await sb.from("etab_data").update({ data: JSON.parse(stripHashes(v)) }).eq("etab_id", id);
-    if (!r.error) return;
+    if (persistable() && !isAdmin()) {
+      if (OFF.dirty[id] === 2) return syncData(id);
+      if (!navigator.onLine) { OFF.dirty[id] = 2; OFF.netDown = true; persistSoon(); emit(); return; }
+    }
+    var r; try { r = await sb.from("etab_data").update({ data: JSON.parse(stripHashes(v)) }).eq("etab_id", id); } catch (e) { r = { error: e }; }
+    if (!r.error) { if (persistable() && !isAdmin()) { OFF.base[id] = v; if (cache[DATA_PREFIX + id] === v) delete OFF.dirty[id]; OFF.netDown = false; persistSoon(); emit(); } return; }
+    if (persistable() && !isAdmin() && isNetErr(r.error)) { OFF.dirty[id] = 2; OFF.netDown = true; persistSoon(); emit(); return; }
     if (/LIMITE_ELEVES/.test(r.error.message || "")) {
       say("Offre non activée : 5 élèves maximum. Activez l'offre pour en inscrire davantage.");
       if (!isAdmin()) { try { await refreshData(); Store.load(); draw(); } catch (e) {} }
@@ -130,12 +315,15 @@
 
   async function pushKv(k, v) {
     if (!ctx || !ctx.etab) return;
-    var r = await sb.from("etab_kv").upsert({ etab_id: ctx.etab.id, key: k, value: v }, { onConflict: "etab_id,key" });
-    if (r.error) console.error("sync etab_kv", k, r.error);
+    if (persistable() && !navigator.onLine) { queueKv(k, v); return; }
+    var r; try { r = await sb.from("etab_kv").upsert({ etab_id: ctx.etab.id, key: k, value: v }, { onConflict: "etab_id,key" }); } catch (e) { r = { error: e }; }
+    if (r.error) { if (persistable() && isNetErr(r.error)) { queueKv(k, v); return; } console.error("sync etab_kv", k, r.error); }
   }
   async function delKv(k) {
     if (!ctx || !ctx.etab) return;
-    await sb.from("etab_kv").delete().eq("etab_id", ctx.etab.id).eq("key", k);
+    if (persistable() && !navigator.onLine) { queueKv(k, null); return; }
+    var r; try { r = await sb.from("etab_kv").delete().eq("etab_id", ctx.etab.id).eq("key", k); } catch (e) { r = { error: e }; }
+    if (r && r.error && persistable() && isNetErr(r.error)) queueKv(k, null);
   }
   async function refreshData() {
     var d = await sb.from("etab_data").select("data").eq("etab_id", ctx.etab.id).single();
@@ -240,6 +428,7 @@
     set: function (k, v) {
       if (!managed(k)) return localStorage.setItem(k, v);
       cache[k] = v;
+      if (persistable() && !isAdmin()) { if (k.indexOf(DATA_PREFIX) === 0 && !OFF.dirty[k.slice(DATA_PREFIX.length)]) OFF.dirty[k.slice(DATA_PREFIX.length)] = 1; persistSoon(); }
       if (k.indexOf(DATA_PREFIX) === 0) {
         var id = k.slice(DATA_PREFIX.length);
         schedule(k, function () { return isAdmin() ? pushAdminData(id, v) : pushData(id, v); });
@@ -275,7 +464,8 @@
     /* Compte parent : jamais le bloc de données du lycée, seulement mon_espace() */
     if (p.role === "parent") { ctx = { profil: p, parent: true, admin: false }; return ctx; }
 
-    var id = p.etab_id;
+    var id = p.etab_id, st = null;
+    if (p.role === "direction") { try { st = await idbGet("state:" + p.user_id); } catch (e) {} }
     var res = await Promise.all([
       sb.from("etablissements").select("*").eq("id", id).single(),
       sb.from("abonnements").select("*").eq("etab_id", id).single(),
@@ -291,6 +481,18 @@
     cache = {};
     cache[DATA_PREFIX + id] = JSON.stringify(d.data || {});
     kv.forEach(function (r) { cache[r.key] = r.value; });
+    OFF.base = {}; OFF.base[id] = cache[DATA_PREFIX + id]; OFF.dirty = {}; OFF.kvq = {}; OFF.outbox = []; OFF.lists = {}; OFF.session = ""; OFF.needLogin = false;
+    if (st) {
+      OFF.outbox = st.outbox || []; OFF.lists = st.lists || {}; OFF.kvq = st.kvq || {};
+      if (st.dirty && st.dirty[id]) {
+        try {
+          var ours = JSON.parse((st.cache || {})[DATA_PREFIX + id] || "{}"), base0 = JSON.parse((st.base || {})[id] || "{}");
+          cache[DATA_PREFIX + id] = JSON.stringify(merge(base0, ours, d.data || {}));
+          OFF.base[id] = (st.base || {})[id] || OFF.base[id]; OFF.dirty[id] = 2;
+        } catch (e) {}
+      }
+      Object.keys(OFF.kvq).forEach(function (k) { if (OFF.kvq[k] === null) delete cache[k]; else cache[k] = OFF.kvq[k]; });
+    }
 
     var reg = Object.assign({}, cfg.reglages || {}, {
       etabs: [{ id: id, nom: e.nom, province: e.province, ville: e.ville, actif: e.actif, demo: e.demo, serie: e.serie, code: e.code,
@@ -303,6 +505,7 @@
 
     ctx = { profil: p, etab: e, abo: a, admin: false };
     WGPStore.setBackend(backend, "supabase");
+    if (persistable()) { try { localStorage.setItem(ACTIVE_KEY, p.user_id); } catch (e) {} persistSoon(); if (pendingCount()) setTimeout(tryAuto, 1500); emit(); }
     return ctx;
   }
 
@@ -540,4 +743,89 @@
     fixerGratuit: function (type, val) { return sb.rpc("fixer_gratuit", { p_type: type, p_val: val }); },
     suspendreExpires: function () { return sb.rpc("suspendre_expires"); }
   };
+
+  /* =====================================================================
+     MODE HORS LIGNE : surcharges de l'API (direction uniquement)
+     ===================================================================== */
+  var API = window.WGPSupabase, ORIG = {};
+  Object.keys(API).forEach(function (k) { if (typeof API[k] === "function") ORIG[k] = API[k]; });
+
+  /* connexion : en ligne comme avant ; sans réseau → vérification locale du mot de passe */
+  API.login = async function (x, pwd) {
+    try {
+      var c = await ORIG.login(x, pwd);
+      if (c && c.profil && c.profil.role === "direction" && !c.admin && !c.mustChange && !c.parent) { try { localStorage.setItem(ACTIVE_KEY, c.profil.user_id); } catch (e) {} storeCred(x, pwd); persistSoon(); }
+      return c;
+    } catch (e) {
+      if (!isNetErr(e)) throw e;
+      var ok = await checkCred(x, pwd);
+      if (ok) { var oc = await offlineEnter(ok.uid); if (oc) { OFF.pwdMem = { x: x, pwd: pwd }; return oc; } }
+      if (ok === false) throw new Error("Identifiant ou mot de passe incorrect");
+      throw new Error("Connexion impossible : la première connexion sur cet appareil doit se faire avec internet.");
+    }
+  };
+  /* ouverture de l'application : session en ligne, sinon reprise hors ligne */
+  API.restore = async function () {
+    var c = null, err = null;
+    try { c = await Promise.race([ORIG.restore(), delay(6000).then(function () { throw new Error("timeout"); })]); } catch (e) { err = e; }
+    if (c) { if (c.profil && c.profil.role === "direction" && !c.admin && !c.mustChange && !c.parent) { try { localStorage.setItem(ACTIVE_KEY, c.profil.user_id); } catch (e) {} } return c; }
+    var uid = null; try { uid = localStorage.getItem(ACTIVE_KEY); } catch (e) {}
+    if (uid && (!navigator.onLine || err || !(await probe()))) { var oc = await offlineEnter(uid); if (oc) return oc; }
+    if (err) throw err;
+    return null;
+  };
+  /* déconnexion qui ne bloque jamais sans réseau (les données locales restent sur l'appareil) */
+  API.logout = async function () {
+    try { await Promise.race([flushAll(), delay(4000)]); } catch (e) {}
+    try { await persistNow(); } catch (e) {}
+    try { await Promise.race([sb.auth.signOut(), delay(4000)]); } catch (e) {}
+    try {
+      for (var i = localStorage.length - 1; i >= 0; i--) { var k = localStorage.key(i); if (/^sb-.*-auth-token/.test(k)) localStorage.removeItem(k); }
+      localStorage.removeItem(ACTIVE_KEY);
+    } catch (e) {}
+    cache = {}; ctx = null; known = null; location.reload();
+  };
+
+  /* listes lues : dernière version gardée pour la lecture hors ligne */
+  ["msgListe", "ecoleMsgListe", "ecoleConvListe", "ecoleJustListe", "resListeEcole", "listerComptes"].forEach(function (name) {
+    API[name] = async function () {
+      var k = "list:" + name;
+      try { var r = await ORIG[name].apply(this, arguments); if (persistable()) { OFF.lists[k] = r; persistSoon(); } OFF.netDown = false; return r; }
+      catch (e) { if (persistable() && isNetErr(e) && Object.prototype.hasOwnProperty.call(OFF.lists, k)) { OFF.netDown = true; emit(); return OFF.lists[k]; } throw e; }
+    };
+  });
+  /* actions de messagerie / convocations : mises en file d'attente sans réseau */
+  var QLAB = { ecoleMsgRepondre: "Réponse à un parent", ecoleMsgNouveau: "Nouveau message aux familles", ecoleMsgLu: "Message marqué comme lu", ecoleMsgTransferer: "Transfert de conversation",
+               ecoleConvCreer: "Convocation", ecoleConvProposer: "Nouvelle date de convocation", ecoleConvMaintenir: "Date de convocation maintenue", ecoleConvAnnuler: "Annulation de convocation", publierParents: "Publication aux parents" };
+  function optimistic(name, a) {
+    var L = OFF.lists["list:ecoleMsgListe"]; if (!Array.isArray(L)) return;
+    if (name === "ecoleMsgRepondre") {
+      var last = null; for (var i = L.length - 1; i >= 0; i--) if (L[i].fil === a[0]) { last = L[i]; break; }
+      if (last) L.push(Object.assign({}, last, { id: -Date.now(), de: "ecole", de_role: "direction", auteur: (ctx.profil && ctx.profil.nom) || "Direction", corps: a[1], cree: new Date().toISOString(), lu: true, pending: true }));
+    } else if (name === "ecoleMsgLu") {
+      L.forEach(function (m) { if (m.fil === a[0] && m.de === "parent") m.lu = true; });
+    }
+  }
+  Object.keys(QLAB).forEach(function (name) {
+    API[name] = async function () {
+      var a = [].slice.call(arguments), self = this;
+      if (persistable() && (!navigator.onLine || OFF.netDown || OFF.outbox.length)) return enqueue(name, a);
+      try { return await ORIG[name].apply(self, a); }
+      catch (e) { if (persistable() && isNetErr(e)) { OFF.netDown = true; return enqueue(name, a); } throw e; }
+    };
+  });
+  function enqueue(name, a) {
+    OFF.outbox.push({ id: Date.now() + "-" + Math.random().toString(36).slice(2, 6), name: name, args: JSON.parse(JSON.stringify(a)), label: QLAB[name], t: Date.now() });
+    optimistic(name, a); OFF.queuedAt = Date.now(); persistSoon(); emit();
+    if (navigator.onLine && !OFF.netDown) tryAuto();
+    var n = (a[0] && a[0].sids && a[0].sids.length) || 0;
+    return name === "ecoleMsgNouveau" || name === "ecoleConvCreer" ? n : undefined;
+  }
+  API.offline = {
+    state: offState,
+    onChange: function (f) { OFF.listeners.push(f); try { f(offState()); } catch (e) {} },
+    syncNow: function () { OFF.netDown = false; return tryAuto(); },
+    justQueued: function () { var q = OFF.queuedAt && Date.now() - OFF.queuedAt < 2500; if (q) OFF.queuedAt = 0; return !!q; }
+  };
+
 })();

@@ -1,29 +1,43 @@
-/* WonGoPro PWA – cache minimal et prudent. Les données Supabase, API et requêtes POST ne sont jamais mises en cache. */
-const CACHE_NAME = "wongopro-shell-v1";
-const APP_SHELL = ["/", "/index.html", "/manifest.json", "/icons/icon-192.png", "/icons/icon-512.png"];
-
-self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));
+/* WonGoPro · service worker : l'application s'ouvre sans internet */
+const V = "wgp-v1";
+const SHELL = ["./", "./index.html", "./wgp-supabase.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
+const CDN = ["https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"];
+self.addEventListener("install", (e) => {
+  e.waitUntil((async () => {
+    const c = await caches.open(V);
+    await Promise.all(SHELL.map((u) => c.add(new Request(u, { cache: "reload" })).catch(() => {})));
+    await Promise.all(CDN.map((u) => fetch(new Request(u, { mode: "no-cors" })).then((r) => c.put(u, r)).catch(() => {})));
+    self.skipWaiting();
+  })());
 });
-
-self.addEventListener("activate", (event) => {
-  event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((key) => key.startsWith("wongopro-shell-") && key !== CACHE_NAME).map((key) => caches.delete(key)))).then(() => self.clients.claim()));
+self.addEventListener("activate", (e) => {
+  e.waitUntil((async () => {
+    for (const k of await caches.keys()) if (k !== V) await caches.delete(k);
+    await self.clients.claim();
+  })());
 });
-
-self.addEventListener("fetch", (event) => {
-  const req = event.request;
-  const url = new URL(req.url);
-  if (req.method !== "GET" || url.origin !== self.location.origin) return;
-  // Navigation : réseau prioritaire pour toujours charger la version récente.
-  if (req.mode === "navigate") {
-    event.respondWith(fetch(req).then((response) => {
-      if (response && response.ok) { const copy = response.clone(); caches.open(CACHE_NAME).then((cache) => cache.put("/index.html", copy)); }
-      return response;
-    }).catch(() => caches.match("/index.html")));
-    return;
+function withTimeout(p, ms) { return new Promise((res, rej) => { const t = setTimeout(() => rej(new Error("timeout")), ms); p.then((r) => { clearTimeout(t); res(r); }, (e) => { clearTimeout(t); rej(e); }); }); }
+async function networkFirst(req, fallbackKey) {
+  const c = await caches.open(V);
+  try {
+    const r = await withTimeout(fetch(req), 3500);
+    if (r && r.ok) c.put(req, r.clone());
+    return r;
+  } catch (e) {
+    return (await c.match(req)) || (fallbackKey && await c.match(fallbackKey)) || Response.error();
   }
-  // Seulement les éléments du shell explicitement listés sont servis depuis le cache.
-  if (APP_SHELL.includes(url.pathname)) {
-    event.respondWith(caches.match(req).then((cached) => cached || fetch(req)));
-  }
+}
+async function cacheFirst(req) {
+  const c = await caches.open(V), hit = await c.match(req);
+  if (hit) return hit;
+  try { const r = await fetch(req); if (r && (r.ok || r.type === "opaque")) c.put(req, r.clone()); return r; } catch (e) { return Response.error(); }
+}
+self.addEventListener("fetch", (e) => {
+  const req = e.request;
+  if (req.method !== "GET") return;
+  const u = new URL(req.url);
+  if (u.hostname.endsWith("supabase.co")) return;                       /* données : toujours le réseau */
+  if (req.mode === "navigate") { e.respondWith(networkFirst(req, "./index.html")); return; }
+  if (u.origin === location.origin) { e.respondWith(networkFirst(req)); return; }
+  e.respondWith(cacheFirst(req));                                       /* polices, bibliothèque Supabase */
 });
