@@ -988,6 +988,83 @@ body:has(#login:not([hidden])) #wgp-ver{display:none}
 </style>
 <!--WGP-PWA-HEAD--><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0f172a"><link rel="apple-touch-icon" href="icon-192.png"><!--/WGP-PWA-HEAD-->
 </head><body>
+<style>
+#wgp-loader{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;background:radial-gradient(1200px 600px at 50% 40%,#16295a 0%,#0b1730 60%,#070f22 100%);transition:opacity .6s ease,visibility .6s}
+#wgp-loader.off{opacity:0;visibility:hidden}
+.wl-ring{position:relative;width:96px;height:96px}
+.wl-ring svg{position:absolute;inset:0;width:100%;height:100%}
+.wl-a{animation:wlspin 1.4s cubic-bezier(.6,.1,.4,.9) infinite;transform-origin:50% 50%}
+.wl-b{animation:wlspin 2.2s linear infinite reverse;transform-origin:50% 50%}
+.wl-core{position:absolute;inset:30px;border-radius:50%;background:radial-gradient(circle,#f3d77a,#d4af37 60%,#a8841f);box-shadow:0 0 28px #d4af3799;animation:wlpulse 1.6s ease-in-out infinite;display:flex;align-items:center;justify-content:center}
+.wl-core svg{width:20px;height:20px}
+.wl-t{font:600 15px 'Public Sans',system-ui,sans-serif;letter-spacing:.32em;color:#eef1f8;text-transform:uppercase}
+.wl-s{font:400 12.5px Inter,system-ui,sans-serif;color:#9fb0d6;margin-top:-14px}
+.wl-bar{width:180px;height:2px;border-radius:2px;background:#27407f;overflow:hidden}
+.wl-bar i{display:block;height:100%;width:40%;background:linear-gradient(90deg,transparent,#d4af37,transparent);animation:wlbar 1.3s ease-in-out infinite}
+@keyframes wlspin{to{transform:rotate(360deg)}}
+@keyframes wlpulse{50%{transform:scale(.86);box-shadow:0 0 12px #d4af3766}}
+@keyframes wlbar{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}
+.wcap{margin:14px 0 4px;border:1px solid #27407f;border-radius:12px;background:#0f1f45;padding:12px 14px;font:500 13px Inter,system-ui,sans-serif;color:#eef1f8;user-select:none}
+.wcap-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;color:#9fb0d6;font-size:12px}
+.wcap-h b{color:#eef1f8;font-weight:600}
+.wcap-tr{position:relative;height:42px;border-radius:10px;background:#0b1730;border:1px solid #27407f;overflow:hidden;touch-action:none}
+.wcap-fill{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#d4af3733,#d4af3766)}
+.wcap-lbl{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#9fb0d6;font-size:12.5px;pointer-events:none}
+.wcap-k{position:absolute;left:2px;top:2px;width:38px;height:36px;border-radius:8px;background:linear-gradient(180deg,#f3d77a,#d4af37);display:flex;align-items:center;justify-content:center;cursor:grab;color:#0b1730;box-shadow:0 2px 8px #0006}
+.wcap.ok .wcap-tr{border-color:#3ecf8e}.wcap.ok .wcap-fill{background:#3ecf8e33;width:100%!important}
+.wcap.ok .wcap-k{background:#3ecf8e;color:#fff}.wcap.ok .wcap-lbl{color:#3ecf8e}
+.wcap.need{animation:wcsh .4s}
+@keyframes wcsh{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+</style>
+<div id="wgp-loader" role="status" aria-live="polite">
+ <div class="wl-ring">
+  <svg viewBox="0 0 96 96"><circle cx="48" cy="48" r="44" fill="none" stroke="#27407f" stroke-width="2"/><circle class="wl-a" cx="48" cy="48" r="44" fill="none" stroke="#d4af37" stroke-width="3" stroke-linecap="round" stroke-dasharray="70 210"/></svg>
+  <svg viewBox="0 0 96 96"><circle class="wl-b" cx="48" cy="48" r="34" fill="none" stroke="#9fb0d6" stroke-opacity=".55" stroke-width="1.5" stroke-dasharray="4 8"/></svg>
+  <div class="wl-core"><svg viewBox="0 0 24 24" fill="none" stroke="#0b1730" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg></div>
+ </div>
+ <div class="wl-t">WonGoPro</div>
+ <div class="wl-s" id="wl-msg">Connexion sécurisée en cours…</div>
+ <div class="wl-bar"><i></i></div>
+</div>
+<script>
+(function(){
+ var L=function(){return document.getElementById("wgp-loader")};
+ window.wgpLoader={show:function(m){var e=L();if(!e)return;document.getElementById("wl-msg").textContent=m||"Connexion sécurisée en cours…";e.classList.remove("off")},hide:function(){var e=L();e&&e.classList.add("off")}};
+ window.addEventListener("load",function(){setTimeout(wgpLoader.hide,700)});
+ setTimeout(function(){wgpLoader.hide()},8000);
+ var caps={};
+ function mk(id,anchor){
+  if(!anchor)return;
+  var w=document.createElement("div");w.className="wcap";w.id="wcap-"+id;
+  w.innerHTML='<div class="wcap-h"><b>Vérification de sécurité</b><span>Anti-robot</span></div><div class="wcap-tr"><div class="wcap-fill"></div><div class="wcap-lbl">Glissez pour confirmer que vous êtes humain</div><div class="wcap-k" aria-label="Curseur de vérification">➜</div></div>';
+  anchor.parentNode.insertBefore(w,anchor);
+  var tr=w.querySelector(".wcap-tr"),k=w.querySelector(".wcap-k"),fill=w.querySelector(".wcap-fill"),lbl=w.querySelector(".wcap-lbl");
+  var st={ok:false,btn:anchor},drag=false,x0=0,t0=0,moves=0;
+  function max(){return tr.clientWidth-42}
+  function set(x){k.style.left=(2+x)+"px";fill.style.width=(x+20)+"px"}
+  k.addEventListener("pointerdown",function(e){if(st.ok)return;drag=true;x0=e.clientX;t0=Date.now();moves=0;k.setPointerCapture(e.pointerId)});
+  k.addEventListener("pointermove",function(e){if(!drag)return;moves++;set(Math.max(0,Math.min(max(),e.clientX-x0)))});
+  k.addEventListener("pointerup",function(e){if(!drag)return;drag=false;var x=e.clientX-x0,dt=Date.now()-t0;
+   if(x>=max()-4&&dt>250&&moves>5){st.ok=true;st.at=Date.now();w.classList.add("ok");var pe=document.getElementById({login:"perr",admin:"aderr",etab:"cerr"}[id]);if(pe)pe.textContent="";k.textContent="✓";lbl.textContent="Vérifié — vous pouvez continuer";}
+   else{set(0);if(x>=max()-4)lbl.textContent="Mouvement trop rapide, réessayez";}});
+  caps[id]=st;
+ }
+ function need(id){var s=caps[id];if(!s)return true;if(s.ok&&Date.now()-s.at<120000)return true;var w=document.getElementById("wcap-"+id);if(w){w.classList.remove("need");void w.offsetWidth;w.classList.add("need");}return false}
+ function reset(id){var s=caps[id],w=document.getElementById("wcap-"+id);if(!s||!w)return;w.remove();mk(id,s.btn)}
+ function wrap(name,id,errId,msg){var f=window[name];if(typeof f!=="function")return;
+  window[name]=async function(){if(!need(id)){var e=document.getElementById(errId);if(e)e.textContent="Veuillez valider la vérification de sécurité";return}
+   wgpLoader.show(msg);try{return await f.apply(this,arguments)}finally{setTimeout(wgpLoader.hide,350);reset(id)}}}
+ document.addEventListener("DOMContentLoaded",function(){
+  mk("login",document.querySelector('#lg-panel-login button[onclick="doLogin()"]'));
+  mk("admin",document.querySelector('#ad-login button[onclick="doAdminLogin()"]'));
+  mk("etab",document.querySelector('button[onclick="doCreateEtab()"]'));
+  wrap("doLogin","login","perr","Vérification de vos identifiants…");
+  wrap("doAdminLogin","admin","aderr","Authentification administrateur…");
+  wrap("doCreateEtab","etab","cerr","Création de votre espace…");
+ });
+})();
+</script>
+
 <div id="login">
 <div class="lg-side"><div><div class="brand"><img data-wl class="lg-logo" alt="WonGoPro - L'innovation au service de l'éducation"></div>
 <h1>Gestion d'établissement scolaire</h1><p>Une solution innovante conçue par des enseignants, pour l’école gabonaise : un seul espace pour la direction, les enseignants et les parents.</p>
