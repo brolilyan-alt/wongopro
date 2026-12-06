@@ -4107,7 +4107,8 @@ try{const _za=zeroAll;zeroAll=function(){rs(PTG,[]);return _za.apply(this,argume
 const ptOK=()=>role==="sg"||role==="direction",
  ptDay=d=>(new Date(d+"T12:00:00").getDay()+6)%7,
  ptFmt=d=>String(d).split("-").reverse().join("/"),
- ptH=v=>{const s=String(v==null?"":v).trim().replace(",",".");if(s==="")return NaN;const n=Math.round(+s*2)/2;return isFinite(n)?n:NaN},
+ PT_MAX=12,
+  ptH=v=>{const s=String(v==null?"":v).trim().replace(",",".");if(s==="")return NaN;const n=+s;if(!isFinite(n))return NaN;const q=Math.round(n*4)/4;return Math.abs(q-n)<1e-9?q:NaN},
  ptHs=h=>String(h).replace(".",",")+" h",
  ptTch=()=>TCH.filter(t=>!/^Poste vacant/.test(t[1])).slice().sort((a,b)=>a[1].localeCompare(b[1],"fr"));
 function ptSched(tid,date){const d=ptDay(date),o=[];if(!(d<ND))return o;
@@ -4131,20 +4132,32 @@ function ptgSave(tid,date,cl,mat,hv,obs,max){
  if(date>today()){toast("Impossible de pointer une date future");return false}
  if(role==="sg"&&date!==today()){toast("Le secrétaire pointe la journée en cours ; une date passée se corrige par la direction");return false}
  if(ptLocked(tid,date)){toast("Vacation de ce mois déjà payée : annulez d'abord son paiement dans Finances › Vacations");return false}
- const h=ptH(hv);if(isNaN(h)||h<0||h>max){toast("Heures invalides : entre 0 et "+max+" (par pas de 0,5)");return false}
+ const h=ptH(hv);if(isNaN(h)||h<0||h>max){toast("Heures invalides : entre 0 et "+max+" h (par pas de 0,25 : 1 ; 1,5 ; 2 ; 3…)");return false}
  if(PTG.some(x=>x.tid===tid&&x.date===date&&x.cl===cl&&x.mat===mat)){toast("Ce cours est déjà pointé : annulez-le d'abord pour le corriger");return false}
  PTG.push({id:"PT"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),tid,date,cl,mat,h,obs:clean(obs),by:who(),ts:new Date().toLocaleString("fr-FR")});
  log("Pointage enseignant",tname(tid)+" · "+cl+" "+mat+" · "+h+" h · "+date);Store.save();
  toast("✔ "+tname(tid)+" pointé : "+ptHs(h)+" en "+cl);return true}
-function ptgAdd(i){const r=PT_ROWS[i],g=ptG();if(!r)return;if(ptgSave(g.t,g.d,r.cl,r.mat,$("ph_"+i).value,$("po_"+i).value,r.h))draw()}
+function ptgAdd(i){const r=PT_ROWS[i],g=ptG();if(!r)return;if(ptgSave(g.t,g.d,r.cl,r.mat,$("ph_"+i).value,$("po_"+i).value,PT_MAX))draw()}
 function ptgAddM(){const g=ptG(),v=($("pm_c")||{}).value||"",p=v.split("|");
  if(!p[0]||!p[1]){toast("Choisissez la classe et la matière");return}
- if(ptgSave(g.t,g.d,p[0],p[1],$("pm_h").value,$("pm_o").value,8))draw()}
+ if(ptgSave(g.t,g.d,p[0],p[1],$("pm_h").value,$("pm_o").value,PT_MAX))draw()}
 function ptgDel(id){const x=PTG.find(z=>z.id===id);if(!x||!ptOK())return;
  if(role==="sg"&&x.date!==today()){toast("Seule la direction peut annuler un pointage d'un jour passé");return}
  if(ptLocked(x.tid,x.date)){toast("Vacation de ce mois déjà payée : annulez d'abord son paiement dans Finances › Vacations");return}
  if(!confirm("Annuler ce pointage ?"))return;
  PTG.splice(PTG.indexOf(x),1);log("Pointage annulé",tname(x.tid)+" · "+x.cl+" "+x.mat+" · "+x.h+" h · "+x.date);Store.save();draw()}
+function ptgEdit(id){const x=PTG.find(z=>z.id===id);if(!x||!ptOK())return;
+ if(role==="sg"&&x.date!==today()){toast("Seule la direction peut modifier un pointage d'un jour passé");return}
+ if(ptLocked(x.tid,x.date)){toast("Vacation de ce mois déjà payée : annulez d'abord son paiement dans Finances › Vacations");return}
+ const v=prompt("Heures effectuées par "+tname(x.tid)+" · "+x.cl+" "+x.mat+" ("+ptFmt(x.date)+")\nNombre d'heures (0 à "+PT_MAX+", par pas de 0,25) :",String(x.h).replace(".",","));
+ if(v===null)return;const h=ptH(v);
+ if(isNaN(h)||h<0||h>PT_MAX){toast("Heures invalides : entre 0 et "+PT_MAX+" h (par pas de 0,25 : 1 ; 1,5 ; 2 ; 3…)");return}
+ if(h===x.h){toast("Aucun changement");return}
+ const Q=TQ[x.tid]||NORM_H,wk=ptWeekH(x.tid,x.date)-x.h+h;
+ if(h>x.h&&wk>Q){const m=tname(x.tid)+" dépasserait ses heures accordées ("+Q+" h par semaine ; "+ptHs(wk)+" avec cette modification)";
+  if(role==="direction"){if(!confirm(m+". Autoriser quand même ?"))return}else{toast("Modification refusée : "+m+". Seul le proviseur peut l'autoriser.");return}}
+ const old=x.h;x.h=h;x.ed=(x.ed||[]).concat([{by:who(),ts:new Date().toLocaleString("fr-FR"),de:old,a:h}]);
+ log("Pointage modifié",tname(x.tid)+" · "+x.cl+" "+x.mat+" · "+old+" h → "+h+" h · "+x.date);Store.save();toast("✔ Pointage modifié : "+ptHs(h));draw()}
 function ptgCsv(){const ym=sel.pm||today().slice(0,7);
  const L=PTG.filter(x=>x.date.slice(0,7)===ym).sort((a,b)=>a.date.localeCompare(b.date)||tname(a.tid).localeCompare(tname(b.tid),"fr"));
  log("Export","pointage enseignants "+ym);
@@ -4179,12 +4192,13 @@ VIEWS.ptg=function(){const g=ptG(),ed=ptOK(),T=ptTch(),ym=sel.pm||(sel.pm=today(
 let PC_ROWS=[];
 function ptcDo(i,mode){const r=PC_ROWS[i],g=ptG();if(!r)return;const o=(($("pc_o_"+r.tid)||{}).value)||"";
  const hv=mode==="p"?r.h:mode==="a"?0:(($("pc_h_"+i)||{}).value);
- if(ptgSave(r.tid,g.d,r.cl,r.mat,hv,o,r.h))draw()}
+ if(mode==="h"){const hh=ptH(hv);if(!isNaN(hh)&&hh>r.h&&!confirm("Vous pointez "+ptHs(hh)+" alors que "+ptHs(r.h)+" étaient prévues. Confirmer ?"))return}
+ if(ptgSave(r.tid,g.d,r.cl,r.mat,hv,o,PT_MAX))draw()}
 function ptcAll(tid){const g=ptG(),o=(($("pc_o_"+tid)||{}).value)||"";let n=0;
- PC_ROWS.filter(r=>r.tid===tid&&!r.done).forEach(r=>{if(ptgSave(r.tid,g.d,r.cl,r.mat,r.h,o,r.h))n++});if(n)draw()}
+ PC_ROWS.filter(r=>r.tid===tid&&!r.done).forEach(r=>{if(ptgSave(r.tid,g.d,r.cl,r.mat,r.h,o,PT_MAX))n++});if(n)draw()}
 function ptcExtra(tid){const g=ptG(),p=((($("pc_x_"+tid)||{}).value)||"").split("|");
  if(!p[0]||!p[1]){toast("Choisissez la classe et la matière");return}
- if(ptgSave(tid,g.d,p[0],p[1],($("pc_xh_"+tid)||{}).value,(($("pc_xo_"+tid)||{}).value)||"rattrapage",8))draw()}
+ if(ptgSave(tid,g.d,p[0],p[1],($("pc_xh_"+tid)||{}).value,(($("pc_xo_"+tid)||{}).value)||"rattrapage",PT_MAX))draw()}
 VIEWS.ptg=function(){const g=ptG(),ed=ptOK(),T=ptTch(),ym=sel.pm||(sel.pm=today().slice(0,7)),flt=sel.pf==="todo"?"todo":"all",q=String(sel.pq||"").trim().toLowerCase();
  PC_ROWS=[];const selT=T.some(t=>t[0]===sel.pt)?sel.pt:"",todoIds=[],dayIds=new Set();let nS=0,nP=0,hP=0,nA=0,nT=0,nTd=0;const cards=[];
  T.forEach(t=>{const sess=ptSched(t[0],g.d),pts=PTG.filter(x=>x.tid===t[0]&&x.date===g.d);
@@ -4197,16 +4211,16 @@ VIEWS.ptg=function(){const g=ptG(),ed=ptOK(),T=ptTch(),ym=sel.pm||(sel.pm=today(
   const prevH=rows.filter(r=>!r.extra).reduce((a,r)=>a+r.h,0),doneH=rows.reduce((a,r)=>a+(r.p?r.p.h:0),0);
   const st=none?"#64748b":todoN?(rows.some(r=>r.p)?"orange":"#64748b"):(rows.every(r=>r.p&&r.p.h===0)?"#ef4444":(rows.some(r=>r.p&&(r.p.h===0||r.p.h<r.h))?"#f59e0b":"#22c55e"));
   const mm=ptMats(t[0]);
-  const body=none?'<tr><td class="mu">Aucun cours prévu ce jour pour cet enseignant (utilisez « Autre cours » ci-dessous pour un rattrapage).</td></tr>':rows.map(r=>{if(r.p){const p=r.p,tag=p.h===0?`<span class="tag off1">❌ Absent</span>`:p.h<r.h?`<span class="tag" style="background:#78350f;color:#fde68a">⏱ ${ptHs(p.h)} sur ${ptHs(r.h)}</span>`:`<span class="tag on1">✅ ${ptHs(p.h)}</span>`;
-    return`<tr><td><b>${r.cl}</b> · ${r.mat}${r.extra?' <span class="mu">(hors emploi du temps)</span>':""}</td><td>${tag}${p.obs?` <span class="mu">${p.obs}</span>`:""}<div class="mu" style="font-size:11px">${p.by} · ${p.ts}</div></td><td class="noprint">${ed?`<button class="btn g" onclick="ptgDel('${p.id}')">Annuler</button>`:""}</td></tr>`}
+  const body=none?'<tr><td class="mu">Aucun cours prévu ce jour pour cet enseignant (utilisez « Autre cours » ci-dessous pour un rattrapage).</td></tr>':rows.map(r=>{if(r.p){const p=r.p,tag=p.h===0?`<span class="tag off1">❌ Absent</span>`:p.h<r.h?`<span class="tag" style="background:#78350f;color:#fde68a">⏱ ${ptHs(p.h)} sur ${ptHs(r.h)}</span>`:p.h>r.h?`<span class="tag" style="background:#1e3a8a;color:#bfdbfe">➕ ${ptHs(p.h)} (prévu ${ptHs(r.h)})</span>`:`<span class="tag on1">✅ ${ptHs(p.h)}</span>`;
+    return`<tr><td><b>${r.cl}</b> · ${r.mat}${r.extra?' <span class="mu">(hors emploi du temps)</span>':""}</td><td>${tag}${p.obs?` <span class="mu">${p.obs}</span>`:""}<div class="mu" style="font-size:11px">${p.by} · ${p.ts}</div></td><td class="noprint">${ed?`<button class="btn g" onclick="ptgEdit('${p.id}')">✏️ Modifier</button> <button class="btn g" onclick="ptgDel('${p.id}')">Annuler</button>`:""}</td></tr>`}
    const i=PC_ROWS.push({tid:t[0],cl:r.cl,mat:r.mat,h:r.h,done:0})-1;
-   return`<tr><td><b>${r.cl}</b> · ${r.mat} <span class="mu">· ${ptHs(r.h)} prévues</span></td><td colspan="2">${ed?`<button class="btn" onclick="ptcDo(${i},'p')">✅ Présent</button> <button class="btn g" onclick="ptcDo(${i},'a')">❌ Absent</button> <span style="white-space:nowrap"><input class="n" type="number" id="pc_h_${i}" min="0" max="${r.h}" step="0.5" value="${r.h}" style="width:64px"> <button class="btn g" onclick="ptcDo(${i},'h')">⏱ Partiel</button></span>`:`<span class="tag off1">Non pointé</span>`}</td></tr>`}).join("");
+   return`<tr><td><b>${r.cl}</b> · ${r.mat} <span class="mu">· ${ptHs(r.h)} prévues</span></td><td colspan="2">${ed?`<button class="btn" onclick="ptcDo(${i},'p')">✅ Présent</button> <button class="btn g" onclick="ptcDo(${i},'a')">❌ Absent</button> <span style="white-space:nowrap"><input class="n" type="number" id="pc_h_${i}" min="0" max="${PT_MAX}" step="0.25" value="${r.h}" style="width:70px" title="Heures réellement effectuées : modifiable (1, 2, 3 ou plus)"> h ${[1,2,3,4].map(v=>`<button type="button" class="btn g" style="padding:2px 8px" onclick="document.getElementById('pc_h_${i}').value=${v}">${v}</button>`).join("")} <button class="btn g" onclick="ptcDo(${i},'h')">⏱ Pointer ces heures</button></span>`:`<span class="tag off1">Non pointé</span>`}</td></tr>`}).join("");
   cards.push(`<div class="card" style="border-left:6px solid ${st}"><div class="top" style="margin:0"><div><h3 style="margin:0">${t[1]}</h3><div class="mu">${t[2]} · ${ptHs(doneH)} pointées sur ${ptHs(prevH)} prévues · semaine : ${ptHs(ptWeekH(t[0],g.d))} / ${TQ[t[0]]||NORM_H} h accordées</div></div>`+
    (ed&&todoN?`<div class="noprint"><input id="pc_o_${t[0]}" placeholder="Motif / observation (facultatif)" style="width:210px"> <button class="btn" onclick="ptcAll('${t[0]}')">✅ Tout présent</button></div>`:"")+`</div>`+
    `<div class="tw"><table>${body}</table></div>`+
-   (ed&&mm.length?`<details class="noprint" style="margin-top:6px"><summary class="mu">＋ Autre cours (rattrapage, hors emploi du temps)</summary><div class="grid" style="margin-top:6px"><label class="mu">Classe · matière<br><select id="pc_x_${t[0]}">${mm.map(([c,m])=>`<option value="${c}|${m}">${c} · ${m}</option>`).join("")}</select></label><label class="mu">Heures<br><input class="n" type="number" id="pc_xh_${t[0]}" min="0" max="8" step="0.5" value="1" style="width:70px"></label><label class="mu">Observation<br><input id="pc_xo_${t[0]}" placeholder="rattrapage"></label></div><p><button class="btn" onclick="ptcExtra('${t[0]}')">✅ Pointer</button></p></details>`:"")+`</div>`)});
+   (ed&&mm.length?`<details class="noprint" style="margin-top:6px"><summary class="mu">＋ Autre cours (rattrapage, hors emploi du temps)</summary><div class="grid" style="margin-top:6px"><label class="mu">Classe · matière<br><select id="pc_x_${t[0]}">${mm.map(([c,m])=>`<option value="${c}|${m}">${c} · ${m}</option>`).join("")}</select></label><label class="mu">Heures<br><input class="n" type="number" id="pc_xh_${t[0]}" min="0" max="${PT_MAX}" step="0.25" value="1" style="width:70px"></label><label class="mu">Observation<br><input id="pc_xo_${t[0]}" placeholder="rattrapage"></label></div><p><button class="btn" onclick="ptcExtra('${t[0]}')">✅ Pointer</button></p></details>`:"")+`</div>`)});
  const pct=nS?Math.round(100*nP/nS):0;
- let h=`<div class="card noprint"><div class="top" style="margin:0"><div><h3 style="margin:0">🕘 Pointage du ${ptFmt(g.d)}</h3><div class="mu">${role==="sg"?"Journée en cours — ":""}Enseignants du Personnel (recrutés) · Un clic par séance : Présent, Absent ou heures partielles. Chaque pointage met à jour les vacations.</div></div>`+
+ let h=`<div class="card noprint"><div class="top" style="margin:0"><div><h3 style="margin:0">🕘 Pointage du ${ptFmt(g.d)}</h3><div class="mu">${role==="sg"?"Journée en cours — ":""}Enseignants du Personnel (recrutés) · Un clic par séance : Présent (heures prévues), Absent, ou saisissez les heures réellement effectuées (1, 2, 3 ou plus : le nombre proposé est modifiable). Chaque pointage met à jour les vacations.</div></div>`+
   `<div><label class="mu">Date <input type="date" value="${g.d}" max="${today()}" ${role==="sg"?"disabled":""} onchange="ptgSet('d',this.value)"></label> <button class="btn g" onclick="print()">🖨️ Imprimer</button></div></div>`+
   `<div style="background:var(--bg);border-radius:99px;height:10px;margin:10px 0;overflow:hidden"><div style="width:${pct}%;height:100%;background:var(--ok)"></div></div>`+
   `<div class="grid"><div><div class="kpi">${nTd}/${nT}</div><div class="mu">enseignants entièrement pointés</div></div><div><div class="kpi">${nP}/${nS}</div><div class="mu">séances pointées</div></div><div><div class="kpi">${ptHs(hP)}</div><div class="mu">heures effectuées</div></div><div><div class="kpi ${nA?"bad":""}">${nA}</div><div class="mu">séance(s) absente(s)</div></div></div>`+
