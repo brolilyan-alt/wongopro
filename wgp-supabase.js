@@ -1,9 +1,10 @@
 /* =====================================================================
-   WonGoPro · backend Supabase pour WGPStore  (version corrigée)
-   Corrige : synchro de l'administrateur général, suspension/réactivation,
-   réglages (tarifs, numéros, modules, fonds de connexion), compte admin.
-   + Connexion par identifiant préfixé (code du lycée) ou par téléphone (direction),
-     changement de mot de passe obligatoire, gestion des comptes via l'Edge Function « gerer-comptes ».
+   WonGoPro · backend Supabase pour WGPStore  (version corrigée + synchro multi-comptes)
+   NOUVEAU : tous les comptes d'un lycée (direction, secrétariat, censeur…) partagent
+   désormais les mêmes données EN DIRECT :
+     - chaque enregistrement est FUSIONNÉ avec la version du serveur (plus d'écrasement) ;
+     - chaque appareil relit le serveur toutes les 15 s et fusionne les changements des collègues ;
+     - si le serveur refuse l'écriture (droits du rôle), un message l'indique au lieu de rester silencieux.
    Les clés URL + « anon » sont PUBLIQUES. N'y mettez JAMAIS « service_role ».
    ===================================================================== */
 (function () {
@@ -25,14 +26,12 @@
   var cache = {}, ctx = null, pending = {}, timers = {}, known = null, adminBase = {};
 
   function phoneToEmail(tel) { return String(tel).replace(/\D/g, "") + "@tel.wongopro.app"; }
-  /* identifiant préfixé -> e-mail technique (aucun e-mail n'est envoyé) : minuscules, sans accent ni espace */
   function normIdent(x) { return String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, ""); }
   function identToEmail(x) { return normIdent(x) + "@wongopro.app"; }
   function loginEmail(x) {
     var t = String(x || "").trim();
     return (/^[+\d\s().-]+$/.test(t) && t.replace(/\D/g, "").length >= 7) ? phoneToEmail(t) : identToEmail(t);
   }
-  /* Appel de l'Edge Function (le JWT de l'utilisateur est joint automatiquement) */
   async function callFn(body) {
     var tok = null;
     try { var ss = await Promise.race([sb.auth.getSession(), new Promise(function (_, rej) { setTimeout(function () { rej(new Error("session")); }, 8000); })]); tok = ss && ss.data && ss.data.session && ss.data.session.access_token; } catch (e) {}
@@ -58,7 +57,6 @@
     if (j && j.erreur) throw new Error(j.erreur);
     return j;
   }
-  /* Jamais de condensé de mot de passe (champ « h ») dans le bloc partagé du lycée */
   function stripHashes(v) {
     try {
       var d = JSON.parse(v), ch = false;
@@ -69,13 +67,11 @@
   function say(m) { try { toast(m); } catch (e) { alert(m); } }
   function managed(k) { return k.indexOf(DATA_PREFIX) === 0 || k === REG_KEY || KV_RE.test(k); }
   function isAdmin() { return !!(ctx && ctx.admin); }
+  /* compte « lycée » qui partage le bloc de données (direction, secrétariat, censeur, enseignants…) */
+  function isSchool() { return !!(ctx && ctx.etab && !ctx.admin && !ctx.parent && !ctx.mustChange); }
 
   /* =====================================================================
      MODE HORS LIGNE (direction uniquement)
-     - copie locale des données (IndexedDB) ; modifications jamais perdues
-     - envoi automatique au retour du réseau, avec FUSION (n'écrase pas le travail des collègues)
-     - connexion hors ligne par mot de passe (après une 1re connexion en ligne sur l'appareil)
-     - actions de messagerie / convocations mises en file d'attente
      ===================================================================== */
   var OFF = { pwdMem: null, dirty: {}, kvq: {}, outbox: [], base: {}, lists: {}, netDown: false, syncing: false, needLogin: false, session: "", lastSync: 0, queuedAt: 0, listeners: [] };
   var ACTIVE_KEY = "wgp_off_active";
@@ -89,7 +85,6 @@
     return fetch(CFG.url.replace(/\/+$/, "") + "/auth/v1/health", { mode: "no-cors", cache: "no-store", signal: ctl.signal })
       .then(function () { clearTimeout(tm); return true; }, function () { clearTimeout(tm); return false; });
   }
-  /* ---------- IndexedDB ---------- */
   var idbP = null;
   function idb() {
     if (idbP) return idbP;
@@ -103,7 +98,6 @@
   }
   function idbGet(k) { return idb().then(function (d) { return new Promise(function (res, rej) { var r = d.transaction("kv").objectStore("kv").get(k); r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); }; }); }); }
   function idbSet(k, v) { return idb().then(function (d) { return new Promise(function (res, rej) { var t = d.transaction("kv", "readwrite"); t.objectStore("kv").put(v, k); t.oncomplete = function () { res(); }; t.onerror = function () { rej(t.error); }; }); }); }
-  /* ---------- état + persistance ---------- */
   function persistable() { return !!(ctx && ctx.profil && ctx.etab && !ctx.admin && !ctx.parent && !ctx.mustChange && ctx.profil.role === "direction"); }
   var persistT = null;
   function persistSoon() { if (!persistable()) return; clearTimeout(persistT); persistT = setTimeout(persistNow, 400); }
@@ -120,8 +114,9 @@
              offlineSession: !!OFF.session, last: OFF.lastSync, items: OFF.outbox.map(function (o) { return o.label || o.name; }) };
   }
   function emit() { var s = offState(); OFF.listeners.forEach(function (f) { try { f(s); } catch (e) {} }); }
-  window.addEventListener("online", function () { OFF.netDown = false; emit(); tryAuto(); });
+  window.addEventListener("online", function () { OFF.netDown = false; emit(); tryAuto(); pullAll(); });
   window.addEventListener("offline", function () { OFF.netDown = true; emit(); });
+
   /* ---------- fusion à 3 voies (base = dernier état connu du serveur, ours = local, theirs = serveur actuel) ---------- */
   function same(a, b) { return canon(a) === canon(b); }
   function isObj(x) { return x && typeof x === "object" && !Array.isArray(x); }
@@ -145,35 +140,61 @@
     return o;
   }
   function mergeArr(b, o, t) {
-    var key = function (x, i, side) { var k = idOf(x); return k || ("j:" + canon(x)); };
+    var key = function (x) { var k = idOf(x); return k || ("j:" + canon(x)); };
     var mb = {}, mo = {}, mt = {}, order = [], seen = {};
-    b.forEach(function (x, i) { mb[key(x)] = x; });
-    o.forEach(function (x, i) { mo[key(x)] = x; });
-    t.forEach(function (x, i) { var k = key(x); mt[k] = x; if (!seen[k]) { seen[k] = 1; order.push(k); } });
+    b.forEach(function (x) { mb[key(x)] = x; });
+    o.forEach(function (x) { mo[key(x)] = x; });
+    t.forEach(function (x) { var k = key(x); mt[k] = x; if (!seen[k]) { seen[k] = 1; order.push(k); } });
     o.forEach(function (x) { var k = key(x); if (!seen[k]) { seen[k] = 1; order.push(k); } });
     var out = [];
     order.forEach(function (k) {
       var inB = k in mb, inO = k in mo, inT = k in mt;
       if (inO && inT) out.push(isObj(mo[k]) && isObj(mt[k]) ? merge(inB ? mb[k] : {}, mo[k], mt[k]) : mo[k]);
-      else if (inO) { if (!inB || !same(mb[k], mo[k])) out.push(mo[k]); }           /* ajouté/modifié chez nous ; sinon supprimé côté serveur */
-      else if (inT) { if (!inB || !same(mb[k], mt[k])) out.push(mt[k]); }           /* ajouté/modifié chez eux ; sinon supprimé chez nous */
+      else if (inO) { if (!inB || !same(mb[k], mo[k])) out.push(mo[k]); }
+      else if (inT) { if (!inB || !same(mb[k], mt[k])) out.push(mt[k]); }
     });
     return out;
   }
-  /* ---------- envoi des données avec reprise ---------- */
+  function canon(x) {
+    if (Array.isArray(x)) return "[" + x.map(canon).join(",") + "]";
+    if (x && typeof x === "object") return "{" + Object.keys(x).sort().map(function (k) { return JSON.stringify(k) + ":" + canon(x[k]); }).join(",") + "}";
+    return JSON.stringify(x === undefined ? null : x);
+  }
+
+  /* ---------- ENVOI des données d'un lycée : lecture serveur → fusion → écriture (tous les rôles) ---------- */
   async function syncData(id) {
     var key = DATA_PREFIX + id, r;
+    var oursStr = cache[key];                                   /* version locale au moment de l'envoi */
     try { r = await sb.from("etab_data").select("data").eq("etab_id", id).single(); } catch (e) { r = { error: e }; }
-    if (r.error || !r.data) { if (isNetErr(r.error || {})) { OFF.netDown = true; } else { OFF.needLogin = true; } emit(); return false; }
+    if (r.error || !r.data) {
+      if (isNetErr(r.error || {})) { OFF.netDown = true; if (persistable()) { OFF.dirty[id] = 2; persistSoon(); } }
+      else if (persistable()) OFF.needLogin = true;
+      emit(); return false;
+    }
     var theirs = r.data.data || {}, ours = {}, base = {};
-    try { ours = JSON.parse(cache[key] || "{}"); } catch (e) {}
+    try { ours = JSON.parse(oursStr || "{}"); } catch (e) {}
     try { base = JSON.parse(OFF.base[id] || "{}"); } catch (e) {}
-    var s = JSON.stringify(merge(base, ours, theirs)), u;
-    try { u = await sb.from("etab_data").update({ data: JSON.parse(stripHashes(s)) }).eq("etab_id", id); } catch (e) { u = { error: e }; }
-    if (u.error) { if (isNetErr(u.error)) OFF.netDown = true; else say("Synchronisation impossible (" + (u.error.message || "erreur") + ")."); emit(); return false; }
-    cache[key] = s; OFF.base[id] = s; delete OFF.dirty[id]; OFF.netDown = false;
+    var merged = merge(base, ours, theirs), s = JSON.stringify(merged), u;
+    try { u = await sb.from("etab_data").update({ data: JSON.parse(stripHashes(s)) }).eq("etab_id", id).select("etab_id"); } catch (e) { u = { error: e }; }
+    if (u.error) {
+      if (isNetErr(u.error)) { OFF.netDown = true; if (persistable()) { OFF.dirty[id] = 2; persistSoon(); } }
+      else if (/LIMITE_ELEVES/.test(u.error.message || "")) {
+        say("Offre non activée : 5 élèves maximum. Activez l'offre pour en inscrire davantage.");
+        try { await refreshData(); Store.load(); draw(); } catch (e) {}
+      } else { console.error("sync etab_data", u.error); say("Synchronisation impossible (" + (u.error.message || "erreur") + ")."); }
+      emit(); return false;
+    }
+    if (!u.data || !u.data.length) {   /* aucune ligne modifiée = écriture refusée par les droits (RLS) du serveur, sans message d'erreur */
+      console.error("etab_data : écriture refusée (0 ligne) pour le rôle", ctx && ctx.profil && ctx.profil.role);
+      say("Vos modifications ne sont PAS enregistrées : le serveur refuse l'écriture pour le rôle « " + ((ctx && ctx.profil && ctx.profil.role) || "?") + " ». Il faut autoriser ce rôle sur la table etab_data (Supabase).");
+      emit(); return false;
+    }
+    OFF.base[id] = s;
+    delete OFF.dirty[id]; OFF.netDown = false;
+    if (cache[key] === oursStr) {                               /* rien n'a été tapé entre-temps : on adopte la version fusionnée */
+      if (!same(merged, ours)) { cache[key] = s; try { Store.load(); draw(); } catch (e) {} }
+    }
     persistSoon(); emit();
-    try { Store.load(); draw(); } catch (e) {}
     return true;
   }
   async function syncKv() {
@@ -206,7 +227,7 @@
     OFF.syncing = true; emit();
     try {
       var s = null; try { s = (await sb.auth.getSession()).data.session; } catch (e) {}
-      if (!s && OFF.pwdMem) {   /* connexion hors ligne : on rouvre la session avec le mot de passe gardé en mémoire (jamais écrit sur l'appareil) */
+      if (!s && OFF.pwdMem) {
         try { var lr = await sb.auth.signInWithPassword({ email: loginEmail(OFF.pwdMem.x), password: OFF.pwdMem.pwd }); if (!lr.error) s = lr.data && lr.data.session; else if (isNetErr(lr.error)) { OFF.netDown = true; return; } } catch (e) {}
       }
       if (!s) { OFF.needLogin = true; return; }
@@ -257,25 +278,15 @@
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") flushAll(); });
   window.addEventListener("pagehide", flushAll);
 
+  /* Tous les comptes du lycée : même chemin (lecture → fusion → écriture), jamais d'écrasement du travail des collègues */
   async function pushData(id, v) {
-    if (!ctx || !id) return;
-    if (persistable() && !isAdmin()) {
+    if (!ctx || !id || isAdmin()) return;
+    if (persistable()) {
       if (OFF.dirty[id] === 2) return syncData(id);
       if (!navigator.onLine) { OFF.dirty[id] = 2; OFF.netDown = true; persistSoon(); emit(); return; }
     }
-    var r; try { r = await sb.from("etab_data").update({ data: JSON.parse(stripHashes(v)) }).eq("etab_id", id); } catch (e) { r = { error: e }; }
-    if (!r.error) { if (persistable() && !isAdmin()) { OFF.base[id] = v; if (cache[DATA_PREFIX + id] === v) delete OFF.dirty[id]; OFF.netDown = false; persistSoon(); emit(); } return; }
-    if (persistable() && !isAdmin() && isNetErr(r.error)) { OFF.dirty[id] = 2; OFF.netDown = true; persistSoon(); emit(); return; }
-    if (/LIMITE_ELEVES/.test(r.error.message || "")) {
-      say("Offre non activée : 5 élèves maximum. Activez l'offre pour en inscrire davantage.");
-      if (!isAdmin()) { try { await refreshData(); Store.load(); draw(); } catch (e) {} }
-    } else {
-      console.error("sync etab_data", r.error);
-      say("Synchronisation impossible (" + (r.error.message || "erreur") + ").");
-    }
+    return syncData(id);
   }
-  /* Admin : n'envoie que les clés modifiées (ex. ROLEX = modules) pour ne jamais écraser
-     les élèves / notes saisis entre-temps par le lycée. Nécessite la fonction SQL patch_etab_data. */
   async function pushAdminData(id, v) {
     var base = {}, nw;
     try { base = JSON.parse(adminBase[id] || "{}"); nw = JSON.parse(v); } catch (e) { return; }
@@ -292,12 +303,6 @@
     adminBase[id] = v;
   }
 
-  /* Lycée : récupère les modules (ROLEX) modifiés par l'administrateur */
-  function canon(x) {
-    if (Array.isArray(x)) return "[" + x.map(canon).join(",") + "]";
-    if (x && typeof x === "object") return "{" + Object.keys(x).sort().map(function (k) { return JSON.stringify(k) + ":" + canon(x[k]); }).join(",") + "}";
-    return JSON.stringify(x === undefined ? null : x);
-  }
   async function syncRolex() {
     if (!ctx || !ctx.etab || isAdmin()) return;
     var r = await sb.from("etab_data").select("rolex:data->ROLEX").eq("etab_id", ctx.etab.id).maybeSingle();
@@ -313,6 +318,37 @@
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") syncRolex(); });
   setInterval(function () { if (document.visibilityState === "visible") syncRolex(); }, 60000);
 
+  /* ---------- RELECTURE périodique : on récupère les modifications des collègues (secrétariat ↔ direction…) ---------- */
+  var pulling = false;
+  async function pullAll() {
+    if (pulling || !isSchool() || ctx.offline || !navigator.onLine) return;
+    var id = ctx.etab.id, key = DATA_PREFIX + id;
+    if (pending[key] || OFF.dirty[id] || OFF.syncing) return;               /* des modifications locales attendent : on les envoie d'abord */
+    var a = document.activeElement;
+    if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;           /* pas de rafraîchissement pendant la saisie */
+    pulling = true;
+    try {
+      var changed = false, r = await sb.from("etab_data").select("data").eq("etab_id", id).maybeSingle();
+      if (!r.error && r.data && !pending[key]) {
+        var theirs = r.data.data || {}, base = {}, ours = {};
+        try { base = JSON.parse(OFF.base[id] || "{}"); ours = JSON.parse(cache[key] || "{}"); } catch (e) {}
+        if (!same(base, theirs)) {
+          var merged = merge(base, ours, theirs);
+          cache[key] = JSON.stringify(merged); OFF.base[id] = JSON.stringify(theirs); changed = true;
+          if (!same(merged, theirs)) schedule(key, function () { return pushData(id, cache[key]); });
+        }
+      }
+      var kv = await sb.from("etab_kv").select("key,value").eq("etab_id", id);
+      if (!kv.error && kv.data) kv.data.forEach(function (x) {
+        if (!pending[x.key] && !(x.key in OFF.kvq) && cache[x.key] !== x.value) { cache[x.key] = x.value; changed = true; }
+      });
+      if (changed) { try { Store.load(); draw(); } catch (e) {} persistSoon(); }
+    } catch (e) { /* réseau : on réessaiera */ }
+    finally { pulling = false; }
+  }
+  setInterval(function () { if (document.visibilityState === "visible") pullAll(); }, 15000);
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") pullAll(); });
+
   async function pushKv(k, v) {
     if (!ctx || !ctx.etab) return;
     if (persistable() && !navigator.onLine) { queueKv(k, v); return; }
@@ -327,7 +363,7 @@
   }
   async function refreshData() {
     var d = await sb.from("etab_data").select("data").eq("etab_id", ctx.etab.id).single();
-    if (d.data) cache[DATA_PREFIX + ctx.etab.id] = JSON.stringify(d.data.data || {});
+    if (d.data) { cache[DATA_PREFIX + ctx.etab.id] = JSON.stringify(d.data.data || {}); OFF.base[ctx.etab.id] = cache[DATA_PREFIX + ctx.etab.id]; }
   }
 
   /* ---------- registre de l'administrateur  ↔  tables ---------- */
@@ -354,7 +390,7 @@
     var s = splitReg(reg), errs = [], r;
     for (var i = 0; i < (reg.etabs || []).length; i++) {
       var e = reg.etabs[i];
-      if (!known.etabs[e.id]) continue;                       // inconnu du serveur : ignoré
+      if (!known.etabs[e.id]) continue;
       var row = rowEtab(e);
       if (JSON.stringify(row) !== JSON.stringify(known.etabs[e.id])) {
         r = await sb.from("etablissements").update(row).eq("id", e.id);
@@ -433,7 +469,7 @@
         var id = k.slice(DATA_PREFIX.length);
         schedule(k, function () { return isAdmin() ? pushAdminData(id, v) : pushData(id, v); });
       } else if (k === REG_KEY) {
-        if (isAdmin()) schedule(k, function () { return syncRegistry(v); });   // lycée : jamais envoyé
+        if (isAdmin()) schedule(k, function () { return syncRegistry(v); });
       } else if (KV_RE.test(k) && !isAdmin()) {
         schedule(k, function () { return pushKv(k, v); });
       }
@@ -459,9 +495,7 @@
     if (p.is_platform_admin && !p.etab_id) return enterAdmin(p);
 
     if (p.actif === false) { await sb.auth.signOut(); throw new Error("Compte désactivé. Contactez la direction de votre établissement."); }
-    /* Mot de passe provisoire : aucune donnée n'est chargée (et le serveur les refuse de toute façon) */
     if (p.doit_changer_mdp) { ctx = { profil: p, mustChange: true, admin: false }; return ctx; }
-    /* Compte parent : jamais le bloc de données du lycée, seulement mon_espace() */
     if (p.role === "parent") { ctx = { profil: p, parent: true, admin: false }; return ctx; }
 
     var id = p.etab_id, st = null;
@@ -510,6 +544,13 @@
   }
 
   /* ---------- API ---------- */
+  function rpcOr(name, args, dflt) {
+    return async function () {
+      var r = await sb.rpc(name, args.apply(null, arguments));
+      if (r.error) throw new Error(r.error.message);
+      return r.data === undefined || r.data === null ? (Array.isArray(dflt) ? [] : dflt) : r.data;
+    };
+  }
   window.WGPSupabase = {
     sb: sb,
     ctx: function () { return ctx; },
@@ -517,8 +558,9 @@
     flush: flushAll,
     enterAdmin: enterAdmin,
     refreshAdmin: async function () { if (isAdmin()) { await flushAll(); await enterAdmin(ctx.profil); } },
+    /* force une relecture immédiate des données partagées du lycée */
+    rafraichir: function () { return pullAll(); },
 
-    /* À appeler avant d'afficher l'écran de connexion : tarifs, numéros, fonds, textes du site */
     loadPublic: async function () {
       var r = await sb.from("plateforme_config").select("depot,appel,tarifs,reglages").eq("id", 1).maybeSingle();
       var d = r.data; if (!d) return null;
@@ -531,7 +573,6 @@
       return d;
     },
 
-    /* Suspendre / réactiver : écriture directe, erreur visible */
     setActif: async function (id, actif) {
       if (!isAdmin()) throw new Error("Réservé à l'administrateur");
       var r = await sb.from("etablissements").update({ actif: !!actif }).eq("id", id).select("id");
@@ -546,7 +587,6 @@
       if (known) { delete known.etabs[id]; delete known.abo[id]; }
     },
 
-    /* x = téléphone (direction) OU identifiant préfixé (tous les autres) */
     login: async function (x, password) {
       var r = await sb.auth.signInWithPassword({ email: loginEmail(x), password: password });
       if (r.error) {
@@ -559,7 +599,6 @@
       return c;
     },
 
-    /* Changement OBLIGATOIRE du mot de passe provisoire (puis chargement normal de la session) */
     changerMdp: async function (nouveau) {
       if (!ctx || !ctx.mustChange) throw new Error("Aucun changement de mot de passe requis");
       if (String(nouveau || "").length < 8) throw new Error("Mot de passe : 8 caractères minimum");
@@ -573,116 +612,39 @@
     },
 
     code: function () { return ctx && ctx.etab ? ctx.etab.code : null; },
-    monEspace: async function () {
-      var r = await sb.rpc("mon_espace");
-      if (r.error) throw new Error(r.error.message);
-      return r.data;
-    },
-    /* Direction / secrétaire général : publie les données destinées aux parents (par lots de 100 élèves max) */
-    publierParents: async function (items) {
-      var r = await sb.rpc("publier_parents", { p_items: items });
-      if (r.error) throw new Error(r.error.message);
-      return r.data;
-    },
-    /* ---- PHASE 2 : messages et justificatifs (parent) ---- */
-    msgEnvoyer: async function (o) {
-      var r = await sb.rpc("msg_envoyer", { p_sujet: o.sujet || "", p_corps: o.corps, p_sid: o.sid || null, p_fil: o.fil || null, p_dest: o.dest || "proviseur" });
-      if (r.error) throw new Error(r.error.message);
-      return r.data;
-    },
-    msgListe: async function () { var r = await sb.rpc("msg_liste"); if (r.error) throw new Error(r.error.message); return r.data || []; },
-    msgLu: async function (fil) { var r = await sb.rpc("msg_lu", { p_fil: fil }); if (r.error) throw new Error(r.error.message); },
-    justEnvoyer: async function (o) {
-      var r = await sb.rpc("just_envoyer", { p_sid: o.sid, p_key: o.key, p_date: o.date || "", p_mat: o.mat || "", p_motif: o.motif });
-      if (r.error) throw new Error(r.error.message);
-      return r.data;
-    },
-    /* ---- PHASE 2 : côté école (direction, secrétaire général, censeur) ---- */
-    ecoleMsgListe: async function () { var r = await sb.rpc("msg_ecole_liste"); if (r.error) throw new Error(r.error.message); return r.data || []; },
-    ecoleMsgRepondre: async function (fil, corps) {
-      var r = await sb.rpc("msg_ecole_repondre", { p_fil: fil, p_corps: corps });
-      if (r.error) throw new Error(r.error.message);
-      return r.data;
-    },
-    ecoleMsgLu: async function (fil) { var r = await sb.rpc("msg_ecole_lu", { p_fil: fil }); if (r.error) throw new Error(r.error.message); },
-    /* Direction / sg / censeur : écrire en premier à une ou plusieurs familles (un fil par famille) */
-    ecoleMsgNouveau: async function (o) {
-      var r = await sb.rpc("msg_ecole_nouveau", { p_sujet: o.sujet || "", p_corps: o.corps || "", p_sids: o.sids || [] });
-      if (r.error) throw new Error(r.error.message);
-      return r.data;
-    },
-    ecoleMsgTransferer: async function (fil, dest) {
-      var r = await sb.rpc("msg_ecole_transferer", { p_fil: fil, p_dest: dest });
-      if (r.error) throw new Error(r.error.message);
-    },
-    /* ---- COMMUNICATION : convocations ---- */
-    convVue: async function (id) { var r = await sb.rpc("conv_vue", { p_id: id }); if (r.error) throw new Error(r.error.message); },
-    convRepondre: async function (id, action, motif) {
-      var r = await sb.rpc("conv_repondre", { p_id: id, p_action: action, p_motif: motif || "" });
-      if (r.error) throw new Error(r.error.message);
-      return r.data;
-    },
-    ecoleConvCreer: async function (o) {
-      var r = await sb.rpc("conv_creer", { p_sids: o.sids || [], p_objet: o.objet || "", p_motif: o.motif || "", p_date: o.date, p_heure: o.heure || "", p_lieu: o.lieu || "", p_urgence: o.urgence || "normal" });
-      if (r.error) throw new Error(r.error.message);
-      return r.data;
-    },
-    ecoleConvListe: async function () { var r = await sb.rpc("conv_ecole_liste"); if (r.error) throw new Error(r.error.message); return r.data || []; },
-    ecoleConvProposer: async function (id, o) {
-      var r = await sb.rpc("conv_proposer", { p_id: id, p_date: o.date, p_heure: o.heure || "", p_lieu: o.lieu || "", p_msg: o.msg || "" });
-      if (r.error) throw new Error(r.error.message);
-    },
-    ecoleConvMaintenir: async function (id, msg) { var r = await sb.rpc("conv_maintenir", { p_id: id, p_msg: msg || "" }); if (r.error) throw new Error(r.error.message); },
-    ecoleConvAnnuler: async function (id, msg) { var r = await sb.rpc("conv_annuler", { p_id: id, p_msg: msg || "" }); if (r.error) throw new Error(r.error.message); },
-    ecoleJustListe: async function () { var r = await sb.rpc("just_ecole_liste"); if (r.error) throw new Error(r.error.message); return r.data || []; },
-    ecoleJustDecider: async function (id, ok, rep) {
-      var r = await sb.rpc("just_decider", { p_id: id, p_ok: !!ok, p_rep: rep || "" });
-      if (r.error) throw new Error(r.error.message);
-      return r.data;
-    },
+    monEspace: rpcOr("mon_espace", function () { return undefined; }, null),
+    publierParents: rpcOr("publier_parents", function (items) { return { p_items: items }; }, null),
+    /* ---- messages et justificatifs (parent) ---- */
+    msgEnvoyer: rpcOr("msg_envoyer", function (o) { return { p_sujet: o.sujet || "", p_corps: o.corps, p_sid: o.sid || null, p_fil: o.fil || null, p_dest: o.dest || "proviseur" }; }, null),
+    msgListe: rpcOr("msg_liste", function () { return undefined; }, []),
+    msgLu: rpcOr("msg_lu", function (fil) { return { p_fil: fil }; }, null),
+    justEnvoyer: rpcOr("just_envoyer", function (o) { return { p_sid: o.sid, p_key: o.key, p_date: o.date || "", p_mat: o.mat || "", p_motif: o.motif }; }, null),
+    /* ---- côté école ---- */
+    ecoleMsgListe: rpcOr("msg_ecole_liste", function () { return undefined; }, []),
+    ecoleMsgRepondre: rpcOr("msg_ecole_repondre", function (fil, corps) { return { p_fil: fil, p_corps: corps }; }, null),
+    ecoleMsgLu: rpcOr("msg_ecole_lu", function (fil) { return { p_fil: fil }; }, null),
+    ecoleMsgNouveau: rpcOr("msg_ecole_nouveau", function (o) { return { p_sujet: o.sujet || "", p_corps: o.corps || "", p_sids: o.sids || [] }; }, null),
+    ecoleMsgTransferer: rpcOr("msg_ecole_transferer", function (fil, dest) { return { p_fil: fil, p_dest: dest }; }, null),
+    /* ---- convocations ---- */
+    convVue: rpcOr("conv_vue", function (id) { return { p_id: id }; }, null),
+    convRepondre: rpcOr("conv_repondre", function (id, action, motif) { return { p_id: id, p_action: action, p_motif: motif || "" }; }, null),
+    ecoleConvCreer: rpcOr("conv_creer", function (o) { return { p_sids: o.sids || [], p_objet: o.objet || "", p_motif: o.motif || "", p_date: o.date, p_heure: o.heure || "", p_lieu: o.lieu || "", p_urgence: o.urgence || "normal" }; }, null),
+    ecoleConvListe: rpcOr("conv_ecole_liste", function () { return undefined; }, []),
+    ecoleConvProposer: rpcOr("conv_proposer", function (id, o) { return { p_id: id, p_date: o.date, p_heure: o.heure || "", p_lieu: o.lieu || "", p_msg: o.msg || "" }; }, null),
+    ecoleConvMaintenir: rpcOr("conv_maintenir", function (id, msg) { return { p_id: id, p_msg: msg || "" }; }, null),
+    ecoleConvAnnuler: rpcOr("conv_annuler", function (id, msg) { return { p_id: id, p_msg: msg || "" }; }, null),
+    ecoleJustListe: rpcOr("just_ecole_liste", function () { return undefined; }, []),
+    ecoleJustDecider: rpcOr("just_decider", function (id, ok, rep) { return { p_id: id, p_ok: !!ok, p_rep: rep || "" }; }, null),
 
-    /* ---- PHASE 3 Module A : Ressources pédagogiques (PDF) ---- */
-    resAjouter: async function (o) {
-      var r = await sb.rpc("res_ajouter", {
-        p_classe: o.classe, p_mat: o.mat, p_titre: o.titre,
-        p_consigne: o.consigne || "", p_fichier: o.fichier,
-        p_taille: o.taille | 0, p_date_limite: o.date_limite || null
-      });
-      if (r.error) throw new Error(r.error.message);
-      return r.data;
-    },
-    resModifier: async function (id, o) {
-      var r = await sb.rpc("res_modifier", {
-        p_id: id, p_titre: o.titre, p_consigne: o.consigne || "",
-        p_date_limite: o.date_limite || null
-      });
-      if (r.error) throw new Error(r.error.message);
-    },
-    resSupprimer: async function (id) {
-      var r = await sb.rpc("res_supprimer", { p_id: id });
-      if (r.error) throw new Error(r.error.message);
-      return r.data;
-    },
-    resListeEcole: async function () {
-      var r = await sb.rpc("res_liste_ecole");
-      if (r.error) throw new Error(r.error.message);
-      return r.data || [];
-    },
-    resListeParent: async function () {
-      var r = await sb.rpc("res_liste_parent");
-      if (r.error) throw new Error(r.error.message);
-      return r.data || [];
-    },
-    resChemin: async function (id) {
-      var r = await sb.rpc("res_chemin", { p_id: id });
-      if (r.error) throw new Error(r.error.message);
-      return r.data;
-    },
+    /* ---- Ressources pédagogiques (PDF) ---- */
+    resAjouter: rpcOr("res_ajouter", function (o) { return { p_classe: o.classe, p_mat: o.mat, p_titre: o.titre, p_consigne: o.consigne || "", p_fichier: o.fichier, p_taille: o.taille | 0, p_date_limite: o.date_limite || null }; }, null),
+    resModifier: rpcOr("res_modifier", function (id, o) { return { p_id: id, p_titre: o.titre, p_consigne: o.consigne || "", p_date_limite: o.date_limite || null }; }, null),
+    resSupprimer: rpcOr("res_supprimer", function (id) { return { p_id: id }; }, null),
+    resListeEcole: rpcOr("res_liste_ecole", function () { return undefined; }, []),
+    resListeParent: rpcOr("res_liste_parent", function () { return undefined; }, []),
+    resChemin: rpcOr("res_chemin", function (id) { return { p_id: id }; }, null),
     resUpload: async function (path, file) {
-      var r = await sb.storage.from("ressources").upload(path, file, {
-        contentType: "application/pdf",
-        upsert: false
-      });
+      var r = await sb.storage.from("ressources").upload(path, file, { contentType: "application/pdf", upsert: false });
       if (r.error) throw new Error(r.error.message || "Échec de l'envoi du fichier");
       return r.data;
     },
@@ -697,20 +659,14 @@
       return r.data && r.data.signedUrl;
     },
 
-    /* Aperçu du code pendant la saisie du nom du lycée (avant création) */
     apercuCode: async function (nom) {
       var r = await sb.rpc("apercu_code", { p_nom: nom });
       return r.error ? null : r.data;
     },
 
     /* ---------- Gestion des comptes (Edge Function « gerer-comptes », direction seulement) ---------- */
-    listerComptes: async function () {
-      var r = await sb.rpc("lister_comptes");
-      if (r.error) throw new Error(r.error.message);
-      return r.data || [];
-    },
+    listerComptes: rpcOr("lister_comptes", function () { return undefined; }, []),
     creerCompte: function (o) { return callFn(Object.assign({ action: "creer" }, o)); },
-    /* Création en lot, par morceaux de 50. onProgress(faits, total) facultatif. Renvoie la liste des résultats. */
     creerLot: async function (liste, onProgress) {
       var out = [];
       for (var i = 0; i < liste.length; i += 50) {
@@ -750,7 +706,6 @@
   var API = window.WGPSupabase, ORIG = {};
   Object.keys(API).forEach(function (k) { if (typeof API[k] === "function") ORIG[k] = API[k]; });
 
-  /* connexion : en ligne comme avant ; sans réseau → vérification locale du mot de passe */
   API.login = async function (x, pwd) {
     try {
       var c = await ORIG.login(x, pwd);
@@ -764,7 +719,6 @@
       throw new Error("Connexion impossible : la première connexion sur cet appareil doit se faire avec internet.");
     }
   };
-  /* ouverture de l'application : session en ligne, sinon reprise hors ligne */
   API.restore = async function () {
     var c = null, err = null;
     try { c = await Promise.race([ORIG.restore(), delay(6000).then(function () { throw new Error("timeout"); })]); } catch (e) { err = e; }
@@ -774,7 +728,6 @@
     if (err) throw err;
     return null;
   };
-  /* déconnexion qui ne bloque jamais sans réseau (les données locales restent sur l'appareil) */
   API.logout = async function () {
     try { await Promise.race([flushAll(), delay(4000)]); } catch (e) {}
     try { await persistNow(); } catch (e) {}
@@ -786,7 +739,6 @@
     cache = {}; ctx = null; known = null; location.reload();
   };
 
-  /* listes lues : dernière version gardée pour la lecture hors ligne */
   ["msgListe", "ecoleMsgListe", "ecoleConvListe", "ecoleJustListe", "resListeEcole", "listerComptes"].forEach(function (name) {
     API[name] = async function () {
       var k = "list:" + name;
@@ -794,7 +746,6 @@
       catch (e) { if (persistable() && isNetErr(e) && Object.prototype.hasOwnProperty.call(OFF.lists, k)) { OFF.netDown = true; emit(); return OFF.lists[k]; } throw e; }
     };
   });
-  /* actions de messagerie / convocations : mises en file d'attente sans réseau */
   var QLAB = { ecoleMsgRepondre: "Réponse à un parent", ecoleMsgNouveau: "Nouveau message aux familles", ecoleMsgLu: "Message marqué comme lu", ecoleMsgTransferer: "Transfert de conversation",
                ecoleConvCreer: "Convocation", ecoleConvProposer: "Nouvelle date de convocation", ecoleConvMaintenir: "Date de convocation maintenue", ecoleConvAnnuler: "Annulation de convocation", publierParents: "Publication aux parents" };
   function optimistic(name, a) {
