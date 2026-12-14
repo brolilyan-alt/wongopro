@@ -7309,8 +7309,8 @@ function wgpOfficialFoot(d){
 function wgpEdtSem(d,k){
   const e=wgpEdtOf(d,k);if(!e)return'<p class="muted-p">L’emploi du temps de la classe '+wgpE(k.classe)+' n’est pas encore publié.</p>';
   const hor=wgpHor(d),off=d.dayoff||{},brk=wgpBrk(d);
-  const days=[0,1,2,3,4,5].filter(i=>!off[i]&&Array.isArray(e[i])),today=(new Date().getDay()+6)%7;
-  let np=0;days.forEach(i=>e[i].forEach((x,p)=>{if(x)np=Math.max(np,p+1)}));
+  const days=[0,1,2,3,4,5].filter(i=>i===5||(!off[i]&&Array.isArray(e[i]))),today=(new Date().getDay()+6)%7;
+  let np=0;days.forEach(i=>(e[i]||[]).forEach((x,p)=>{if(x)np=Math.max(np,p+1)}));
   let h=wgpOfficialHead(d,k)+'<div class="tt-title">Emploi du temps '+wgpE(d.annee||"")+' · '+wgpE(k.classe)+'</div><div class="ttf"><div class="tt"><table><tr><th class="c0"></th>'
    +days.map(i=>'<th style="background:'+WGP_DCOL[i]+(i===today?';box-shadow:inset 0 -5px #fff':'')+'">'+WGP_JOURS[i].toUpperCase()+'</th>').join("")+'</tr>';
   const skip={};
@@ -7319,7 +7319,7 @@ function wgpEdtSem(d,k){
     h+='<tr><td class="c0">'+wgpE(hp[0])+'<small>'+wgpE(hp[1])+'</small></td>';
     days.forEach(i=>{
       if(skip[i]>0){skip[i]--;return}
-      const v=e[i][p];
+      const v=(e[i]||[])[p];
       if(!v){h+='<td class="em"></td>';return}
       let n=1;while(p+n<np&&!brk[p+n-1]&&e[i][p+n]===v)n++;
       if(n>1)skip[i]=n-1;
@@ -7330,7 +7330,7 @@ function wgpEdtSem(d,k){
   }
   h+='</table></div>';
   const vol={};let tot=0,bm=0;
-  days.forEach(i=>e[i].forEach((v,p)=>{if(!v)return;const hp=hor[p]||[],a=wgpMin(hp[0]),b=wgpMin(hp[1]),m=a!=null&&b!=null&&b>a?b-a:50;vol[v]=(vol[v]||0)+m;tot+=m}));
+  days.forEach(i=>(e[i]||[]).forEach((v,p)=>{if(!v)return;const hp=hor[p]||[],a=wgpMin(hp[0]),b=wgpMin(hp[1]),m=a!=null&&b!=null&&b>a?b-a:50;vol[v]=(vol[v]||0)+m;tot+=m}));
   days.forEach(()=>{for(let p=0;p<np-1;p++){if(!brk[p])continue;const b=wgpMin((hor[p]||[])[1]),a=wgpMin((hor[p+1]||[])[0]);if(a!=null&&b!=null&&a>b)bm+=a-b}});
   h+='<div class="vol"><table><tr><th>Volumes horaires</th></tr>'
    +Object.keys(vol).sort((a,b)=>vol[b]-vol[a]).map(m=>'<tr><td style="background:'+wgpMatColor(m)+'">'+wgpE(String(m).toUpperCase())+' : '+wgpHM(vol[m])+'</td></tr>').join("")
@@ -8329,7 +8329,7 @@ if(_fc){window.wgpFamCard=function(){return _fc.apply(this,arguments)+wgpPubCard
    par les données réelles ; l'interface n'a pas à changer. */
 (function(){
 "use strict";
-var DM=["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"],DJ=["Dimanche","Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi"],DJ5=["Lundi","Mardi","Mercredi","Jeudi","Vendredi"];
+var DM=["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"],DJ=["Dimanche","Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi"],DJ5=["Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi"];
 var D={
  mat:"Mathématiques",
  classes:[{n:"6ème A",e:28,m:"12,4",dv:3,ab:1,l:"Hier"},{n:"5ème B",e:26,m:"11,8",dv:2,ab:1,l:"Aujourd'hui"},{n:"4ème C",e:29,m:"13,1",dv:4,ab:1,l:"Aujourd'hui"},{n:"3ème A",e:27,m:"12,9",dv:2,ab:1,l:"Aujourd'hui"}],
@@ -8406,7 +8406,7 @@ try{var lk=document.createElement("link");lk.rel="stylesheet";lk.href="https://f
 function who(){var o={n:"Enseignant",r:"Enseignant",s:"",m:D.mat};try{if(me&&me.nom)o.n=me.nom;var t=TCH.find(function(x){return x[0]===me.tid});var d=t&&DEPS.find(function(x){return x[0]===t[2]});if(d){o.r="Professeur de "+d[1];o.m=d[1]}}catch(e){}try{if(ETAB&&ETAB.nom)o.s=ETAB.nom}catch(e){}return o}
 function isoWeek(d){var t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())),n=t.getUTCDay()||7;t.setUTCDate(t.getUTCDate()+4-n);return Math.ceil(((t-Date.UTC(t.getUTCFullYear(),0,1))/864e5+1)/7)}
 function monday(off){var d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7)+7*off);return d}
-function wkLab(off){var a=monday(off),b=new Date(a);b.setDate(a.getDate()+4);return"Semaine "+isoWeek(a)+" – "+a.getDate()+" au "+b.getDate()+" "+DM[b.getMonth()]+" "+b.getFullYear()}
+function wkLab(off){var a=monday(off),b=new Date(a);b.setDate(a.getDate()+5);return"Semaine "+isoWeek(a)+" – "+a.getDate()+" au "+b.getDate()+" "+DM[b.getMonth()]+" "+b.getFullYear()}
 function todayLab(){var d=new Date();return DJ[d.getDay()]+" "+d.getDate()+" "+DM[d.getMonth()]+" "+d.getFullYear()}
 function dFr(iso){var d=new Date(iso+"T12:00:00");return d.getDate()+" "+DM[d.getMonth()]+" "+d.getFullYear()}
 function dLeft(iso){var a=new Date(iso+"T12:00:00"),b=new Date();b.setHours(12,0,0,0);return Math.round((a-b)/864e5)}
@@ -8570,9 +8570,9 @@ var L={
       if(seen[a.sid])return;seen[a.sid]=1;var s=S_(a.sid);if(s)ab.push([full(s),a.classe+" • "+(a.st==="A"?"Absent":"Retard")])});
     D.abs=ab;
     /* emploi du temps : uniquement les créneaux où le professeur enseigne */
-    var keep=[];for(var p=0;p<HOR.length;p++){for(var d=0;d<5;d++){if(cellFor(d,p)){keep.push(p);break}}}
+    var keep=[];for(var p=0;p<HOR.length;p++){for(var d=0;d<6;d++){if(cellFor(d,p)){keep.push(p);break}}}
     D.hrs=keep.map(function(p){return HOR[p].map(function(h){return h.replace("h",":")})});
-    D.edt=keep.map(function(p){var r=[];for(var d=0;d<5;d++)r.push(cellFor(d,p));return r});
+    D.edt=keep.map(function(p){var r=[];for(var d=0;d<6;d++)r.push(cellFor(d,p));return r});
     var cd=[];for(var q=0;q<HOR.length;q++){var c0=cellFor(day,q);if(c0&&cd.indexOf(c0[1])<0)cd.push(c0[1])}
     D.kpi=[["Classes du jour",cd.length,cd.join(" • ")||"Aucun cours aujourd'hui"],["Élèves absents",ab.length,"Aujourd'hui"]];
     /* cahier de textes : dernières séances de mes classes et matières */
