@@ -8132,7 +8132,7 @@ if(_fc){window.wgpFamCard=function(){return _fc.apply(this,arguments)+wgpPubCard
         var r = Math.random() * 16 | 0, v = c === "x" ? r : (r & 0x3 | 0x8);
         return v.toString(16);
       }));
-    var path = etabId + "/" + classe + "/" + uuid + ".pdf";
+    var path = etabId + "/" + String(classe).normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Za-z0-9_-]+/g,"_") + "/" + uuid + ".pdf";
 
     var btn = $("rs_btn");
     if (btn) { btn.disabled = true; btn.textContent = "Envoi…"; }
@@ -8297,10 +8297,10 @@ if(_fc){window.wgpFamCard=function(){return _fc.apply(this,arguments)+wgpPubCard
     try {
       var path = await WGPSupabase.resChemin(id);
       var url = await WGPSupabase.resSignedUrl(path, 60);
-      if (url) window.open(url, "_blank");
-      else toast("Téléchargement impossible");
+      if (url) { if (!window.open(url, "_blank")) window.location.href = url; }
+      else alert("Téléchargement impossible");
     } catch (e) {
-      toast("Téléchargement impossible : " + ((e && e.message) || "erreur"));
+      alert("Téléchargement impossible : " + ((e && e.message) || "erreur"));
     }
   };
 
@@ -8499,7 +8499,7 @@ function act(a,v){var m;switch(a){
  case"nv":if(LIVE()){modal("Programmer une évaluation",[["Type","select",LIVE().types()],["Classe","select",CLN()],["Matière","select",LIVE().myMats()],["Date","date"],["Programme (facultatif)"]],function(v){toast(LIVE().addEv(v));initLive();render()});break}modal("Nouvelle évaluation",[["Intitulé"],["Classe","select",CLN()],["Coefficient","number","1"]],function(){toast("Évaluation créée")});break;
  case"nd":if(LIVE()){modal("Publier une séance / un devoir",[["Contenu de la séance","area"],["Devoir à faire (facultatif)"],["Classe","select",CLN()],["Matière","select",LIVE().myMats()],["Date de la séance","date",LIVE().today()]],function(v){toast(LIVE().addCT(v));initLive();render()});break}modal("Publier un devoir",[["Intitulé"],["Classe","select",CLN()],["À rendre le","date"]],function(v){D.dev.push([v[0],v[1],v[2]||new Date().toISOString().slice(0,10)]);D.dev.sort(function(a,b){return a[2]<b[2]?-1:1});render();toast("Devoir publié")});break;
  case"nm":if(LIVE()){toast("La messagerie directe avec la direction arrive bientôt : vous recevez ici les annonces de l'établissement.");break}modal("Nouveau message",[["Destinataire"],["Objet"],["Message","area"]],function(v){toast("Message envoyé à "+v[0])});break;
- case"nr":if(LIVE()){modal("Ajouter une ressource (PDF)",[["Titre"],["Classe","select",CLN()],["Matière","select",LIVE().myMats()],["Fichier PDF","file"],["Consigne (facultatif)"]],function(v){var fi=R.getElementById("f3");LIVE().addRes(v,fi&&fi.files&&fi.files[0],function(msg){toast(msg);render()})});break}modal("Ajouter une ressource",[["Titre"],["Matière","select",["Mathématiques","Géométrie","Algèbre"]]],function(v){D.res.unshift(["📄","#dbeafe",v[0],"Ajouté à l'instant",v[1],""]);render();toast("Ressource ajoutée")});break}}
+ case"nr":if(LIVE()){modal("Ajouter une ressource (PDF)",[["Titre"],["Classe","select",CLN()],["Matière","select",LIVE().myMats()],["Fichier PDF","file"],["Consigne (facultatif)"]],function(v){var fi=R.getElementById("f3");LIVE().addRes(v,fi&&fi.files&&fi.files[0],function(msg){render();toast(msg)})});break}modal("Ajouter une ressource",[["Titre"],["Matière","select",["Mathématiques","Géométrie","Algèbre"]]],function(v){D.res.unshift(["📄","#dbeafe",v[0],"Ajouté à l'instant",v[1],""]);render();toast("Ressource ajoutée")});break}}
 R.addEventListener("click",function(e){var t=e.target.closest("[data-a]");if(t){act(t.getAttribute("data-a"),t.getAttribute("data-v"))}});
 R.addEventListener("input",function(e){var t=e.target,c=t.getAttribute("data-c");if(c==="q"){S.q=t.value;R.getElementById("tb").innerHTML=elTb()}else if(c==="note"){var s=nList()[t.getAttribute("data-v")],v=t.value===""?"":Math.max(0,Math.min(20,+t.value));s[1]=v;var b=R.getElementById("bs"+t.getAttribute("data-v"));b.className="bg "+(v===""?"b-w":"b-s");b.textContent=v===""?"À saisir":"Saisi"}else if(c==="app")nList()[t.getAttribute("data-v")][2]=t.value});
 R.addEventListener("change",function(e){var t=e.target,c=t.getAttribute("data-c");if(!c)return;if(c==="fc"){S.fc=t.value;S.page==="eleves"?R.getElementById("tb").innerHTML=elTb():render()}else if(c==="nc"||c==="pc"){S.cl=t.value;render()}else if(c==="ev"){S.ev=t.value}else if(c==="nm"){S.mat=t.value;render()}else if(c==="nt"){S.t=+t.value;render()}else if(c==="ps"){S.sep=+t.value;S.sepC=S.cl;render()}else if(c==="rm"||c==="rn"){S[c]=t.value;R.getElementById("rg").innerHTML=resH()}});
@@ -8631,7 +8631,7 @@ var L={
     if(file.size>5*1024*1024){done("Fichier trop volumineux (5 Mo maximum)");return}
     var etab;try{etab=WGPSupabase.ctx().etab.id}catch(e){done("Session invalide");return}
     var uuid=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,function(ch){var r=Math.random()*16|0,x=ch==="x"?r:(r&3|8);return x.toString(16)});
-    var path=etab+"/"+c+"/"+uuid+".pdf";
+    var path=etab+"/"+String(c).normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Za-z0-9_-]+/g,"_")+"/"+uuid+".pdf";
     done("Envoi de la ressource…");
     WGPSupabase.resUpload(path,file).then(function(){return WGPSupabase.resAjouter({classe:c,mat:m,titre:titre,consigne:cons,fichier:path,taille:file.size,date_limite:null})})
       .then(function(){try{if(RP)RP.t=0}catch(e){}L.loadRes(DD);done("Ressource publiée : visible par les parents de "+c)})
