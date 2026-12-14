@@ -41,7 +41,8 @@
   function ui() {
     if (btn) return;
     var s = el("style");
-    s.textContent = "#wm-b{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:2147483000;background:#0d2250;color:#fff;border:2px solid #d4af37;border-radius:30px;padding:12px 18px;font:700 14px system-ui;cursor:pointer}"
+    s.textContent = "#wm-b .wm-r{position:absolute;top:-10px;right:-6px;min-width:24px;height:24px;padding:0 5px;box-sizing:border-box;border-radius:12px;background:#dc2626;color:#fff;border:2px solid #fff;font:800 12px/20px system-ui}"
+      + "#wm-b{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:2147483000;background:#0d2250;color:#fff;border:2px solid #d4af37;border-radius:30px;padding:12px 18px;font:700 14px system-ui;cursor:pointer}"
       + "#wm{position:fixed;inset:0;z-index:2147483001;background:#f1f5f9;color:#0f172a;display:flex;flex-direction:column;font:15px/1.45 system-ui}"
       + "#wm header{background:#0d2250;color:#fff;padding:12px 16px;display:flex;gap:12px;align-items:center}#wm header b{flex:1}"
       + "#wm button{font:inherit;cursor:pointer;border:1px solid #cbd5e1;background:#fff;color:#0f172a;border-radius:10px;padding:8px 14px}"
@@ -54,7 +55,8 @@
   }
   function label() {
     var n = Object.keys(unread).reduce(function (a, k) { return a + unread[k]; }, 0);
-    btn.textContent = "💬 " + (who === "parent" ? "Enseignants" : "Parents") + (n ? " (" + n + ")" : "");
+    btn.textContent = "💬 " + (who === "parent" ? "Enseignants" : "Parents");
+    if (n) btn.appendChild(el("span", "wm-r", n > 99 ? "99+" : String(n)));
   }
   function close() { if (box) box.remove(); box = null; cur = null; }
   function frame(title, back) {
