@@ -32,7 +32,7 @@
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="wgp-supabase.js?v=egress2"></script>
-<script src="wgp-messagerie.js?v=2" defer></script>
+<script src="wgp-messagerie.js?v=3" defer></script>
 <script>
 /* Version de l'application : modifiée par tools/bump_version.py */
 window.WGP_VERSION="1.0.0";
@@ -7234,7 +7234,7 @@ function wgpIc(n,s){s=s||18;return'<svg class="ic" width="'+s+'" height="'+s+'" 
 const wgpN=v=>v==null||isNaN(v)?"–":(Math.round(v*100)/100).toFixed(2).replace(/\.?0+$/,"").replace(".",",");
 const wgpMin=h=>{const m=/^(\d{1,2})\s*[h:](\d{2})/.exec(String(h||""));return m?(+m[1])*60+(+m[2]):null};
 const wgpDateFr=iso=>{if(!iso)return"";const p=String(iso).slice(0,10).split("-");return p.length===3?p[2]+"/"+p[1]+"/"+p[0]:String(iso)};
-const wgpCl=v=>v==null||isNaN(v)?"":v>=14?"":v>=10?" moyen":" faible";
+const wgpCl=v=>v==null||isNaN(v)?"":v>=12?" ton-b":v>=10?" ton-v":" ton-r";
 const wgpHM=m=>{const h=Math.floor(m/60),r=m%60;return h+"h"+(r?" "+String(r).padStart(2,"0"):"")};
 function wgpMatColor(n){n=String(n||"");for(const r of WGP_MC)if(r[0].test(n))return r[1];let h=0;for(const ch of n)h=(h*31+ch.charCodeAt(0))%360;return"hsl("+h+",70%,85%)"}
 function wgpIso(){const n=new Date();return n.getFullYear()+"-"+String(n.getMonth()+1).padStart(2,"0")+"-"+String(n.getDate()).padStart(2,"0")}
@@ -7344,7 +7344,7 @@ function wgpNotesHTML(k,st){
   const t=ts.includes(String(st.trim))?String(st.trim):ts[ts.length-1],T=k.pub.trims[t]||{};
   const mats=Array.isArray(T.mat)?T.mat:[];
   let h='<div class="chips noprint">'+ts.map(x=>'<button class="chip'+(x===t?' on':'')+'" onclick="wgpParentTrim(\''+x+'\')">Trimestre '+wgpE(x)+'</button>').join("")+'<button class="chip" onclick="window.print()">'+wgpIc("print",15)+' Imprimer</button></div>';
-  h+='<div class="quick-banner" style="margin-bottom:18px"><div class="banner-card accent"><h3>Moyenne générale</h3><div class="value">'+wgpN(T.gen)+' / 20</div><div class="sub">'+wgpE(T.app||"")+(T.clos?'':' · <b>provisoire</b>')+'</div></div>'
+  h+='<div class="quick-banner" style="margin-bottom:18px"><div class="banner-card'+(wgpTon(T.gen)||' accent')+'"><h3>Moyenne générale</h3><div class="value">'+wgpN(T.gen)+' / 20</div><div class="sub">'+wgpE(T.app||"")+(T.clos?'':' · <b>provisoire</b>')+'</div></div>'
    +'<div class="banner-card"><h3>Classement</h3><div class="value">'+wgpE(T.rang||"–")+'</div><div class="sub">dans la classe</div></div>'
    +'<div class="banner-card"><h3>Conduite</h3><div class="value">'+wgpN(T.cond)+' / 20</div><div class="sub">Trimestre '+wgpE(t)+'</div></div></div>';
   h+=mats.map(m=>wgpLi(wgpE(m.m),'Coefficient '+wgpE(m.c)+' · Moyenne de classe '+wgpN(m.cl),'<span class="note-badge'+wgpCl(m.v)+'">'+wgpN(m.v)+'</span>')).join("");
@@ -7555,9 +7555,21 @@ function wgpVieHTML(d,k){
   h+=ev.length?wgpAbsList(d,k,0,true):'<p class="muted-p">Aucune absence ni aucun retard enregistré lors de l’appel.</p>';
   return h+'<p class="muted-p" style="margin-top:12px">Pour une absence non justifiée, utilisez « Justifier » : la vie scolaire examine votre demande et vous répond ici.</p>';
 }
+/* Couleur selon la moyenne : < 10 médiocre (rouge), 10 à 11,99 passable (vert), 12 et plus (bleu) */
+function wgpTon(v){if(v==null||v===""||isNaN(v))return"";return +v<10?" ton-r":+v<12?" ton-v":" ton-b"}
+function wgpMention(v){v=+v;return v<10?"Médiocre":v<12?"Passable":v<14?"Assez bien":v<16?"Bien":"Très bien"}
+/* Cartes allumées quand le contenu a changé depuis la dernière consultation */
+function wgpSig(d,tab){const K=d.enfants||[],p=f=>K.map(k=>f(k.pub||{})||null);
+ const v={notes:()=>p(x=>x.trims),vie:()=>p(x=>x.abs&&x.abs.evts),cdt:()=>p(x=>x.cdt),frais:()=>p(x=>x.frais),edt:()=>d.edt,ressources:()=>(d.ressources||[]).map(r=>r.id)}[tab];
+ if(!v)return null;const t=JSON.stringify(v());let h=0;for(let i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))|0;return String(h)}
+function wgpVuKey(d,tab){return"wgp_vu_"+((d.famille||{}).id||"")+"_"+tab}
+function wgpNeuf(tab){const s=window.__wgpPE;if(!s)return false;const g=wgpSig(s.d,tab);if(g===null||(tab==="ressources"&&!Array.isArray(s.d.ressources)))return false;
+ try{const k=wgpVuKey(s.d,tab),o=localStorage.getItem(k);if(o===null){localStorage.setItem(k,g);return false}return o!==g}catch(e){return false}}
+function wgpVu(tab){const s=window.__wgpPE;if(!s)return;const g=wgpSig(s.d,tab);if(g===null)return;try{localStorage.setItem(wgpVuKey(s.d,tab),g)}catch(e){}}
 function wgpModule(ic,titre,sous,tab,dot,soon){
   if(soon)return'<div class="module-card soon"><div class="module-icon">'+wgpIc(ic,26)+'</div><h3>'+titre+'</h3><p>'+sous+'</p><span class="tag muted" style="margin-top:8px;display:inline-block">Bientôt</span></div>';
-  return'<a href="#" class="module-card" onclick="wgpParentGo(null,\''+tab+'\');return false"><div class="module-icon">'+wgpIc(ic,26)+'</div><h3>'+titre+'</h3><p>'+sous+'</p>'+(dot?'<span class="dot" title="Nouveautés"></span>':'')+'</a>';
+  const neuf=dot||wgpNeuf(tab);
+  return'<a href="#" class="module-card'+(neuf?' neuf':'')+'" onclick="wgpParentGo(null,\''+tab+'\');return false"><div class="module-icon">'+wgpIc(ic,26)+'</div><h3>'+titre+'</h3><p>'+sous+'</p>'+(neuf?'<span class="dot" title="Nouveautés"></span>':'')+'</a>';
 }
 function wgpDashHTML(d,k){
   const nx=wgpNext(d,k),ts=wgpTrims(k),lastT=ts.length?ts[ts.length-1]:null,last=lastT?k.pub.trims[lastT]:null;
@@ -7566,8 +7578,8 @@ function wgpDashHTML(d,k){
   const lu=wgpLu(d),an=wgpAnns(d).slice(0,3),nl=wgpNonLus(d),nm=wgpMsgNL(d),evts=k.pub&&Array.isArray(k.pub.ev)?k.pub.ev:[],F=k.pub&&k.pub.frais;
   let h=wgpConvAlert(d)+'<div class="quick-banner">'
    +'<div class="banner-card accent"><h3>'+(nx&&nx.type==="cours"?"Cours en cours":"Prochain cours")+'</h3>'+(nx?'<div class="value">'+wgpE(nx.r.txt)+'</div><div class="sub">'+wgpE(nx.jour)+' · '+wgpE(nx.r.h)+'</div>':'<div class="value">–</div><div class="sub">Emploi du temps non publié</div>')+'</div>'
-   +'<div class="banner-card"><h3>Moyenne générale</h3>'+(last?'<div class="value">'+wgpN(last.gen)+' / 20</div><div class="sub">Classement : '+wgpE(last.rang||"–")+'</div>':'<div class="value">–</div><div class="sub">Bulletin non disponible</div>')+'</div>'
-   +'<div class="banner-card"><h3>Absences &amp; retards</h3>'+(A?'<div class="value">'+nbA+'</div><div class="sub">'+nbR+' retard(s) · '+nbNJ+' non justifiée(s)</div>':'<div class="value">–</div><div class="sub">Non publié</div>')+'</div></div>';
+   +'<div class="banner-card'+wgpTon(last&&last.gen)+'"><h3>Moyenne générale</h3>'+(last?'<div class="value">'+wgpN(last.gen)+' / 20</div><div class="sub">'+(wgpTon(last.gen)?wgpMention(last.gen)+' · ':'')+'Classement : '+wgpE(last.rang||"–")+'</div>':'<div class="value">–</div><div class="sub">Bulletin non disponible</div>')+'</div>'
+   +'<div class="banner-card'+(nbA>0?' ton-r':'')+'"><h3>Absences &amp; retards</h3>'+(A?'<div class="value">'+nbA+'</div><div class="sub">'+nbR+' retard(s) · '+nbNJ+' non justifiée(s)</div>':'<div class="value">–</div><div class="sub">Non publié</div>')+'</div></div>';
   h+='<div class="modules">'
    +wgpModule("chart","Notes &amp; bulletins","Moyennes par trimestre","notes")
    +wgpModule("cal","Emploi du temps","Planning de la semaine","edt")
@@ -7624,7 +7636,7 @@ function wgpParentHTML(d,i,tab){
    +(st.note?'<div class="note-b noprint">'+wgpE(st.note)+'</div>':'')
    +body+'<p class="foot noprint">WonGoPro · Espace Parent · '+wgpE(et.nom||"")+'</p></div>';
 }
-function wgpParentGo(i,tab){const s=window.__wgpPE;if(!s)return;if(i!=null)s.i=i;s.tab=tab;s.note=null;s.jf=null;wgpParentDraw();try{window.scrollTo(0,0);const el=document.getElementById("wgp-parent");if(el)el.scrollTop=0}catch(e){}if(tab==="msg")wgpMsgLoad();if(tab==="conv")wgpConvMarkSeen()}
+function wgpParentGo(i,tab){const s=window.__wgpPE;if(!s)return;wgpVu(tab);if(i!=null)s.i=i;s.tab=tab;s.note=null;s.jf=null;wgpParentDraw();try{window.scrollTo(0,0);const el=document.getElementById("wgp-parent");if(el)el.scrollTop=0}catch(e){}if(tab==="msg")wgpMsgLoad();if(tab==="conv")wgpConvMarkSeen()}
 function wgpParentVue(v){const s=window.__wgpPE;if(!s)return;s.vue=v;wgpParentDraw()}
 function wgpParentFiltre(f){const s=window.__wgpPE;if(!s)return;s.filtre=f;wgpParentDraw()}
 function wgpParentTrim(t){const s=window.__wgpPE;if(!s)return;s.trim=t;wgpParentDraw()}
@@ -7725,6 +7737,13 @@ const WGP_PCSS=`
 @media(max-width:860px){@P .quick-banner{grid-template-columns:1fr 1fr}@P .grid-2{grid-template-columns:1fr}}
 @media(max-width:560px){@P .quick-banner{grid-template-columns:1fr}@P .header{flex-wrap:wrap}@P .user-details p{white-space:normal}@P .modules{grid-template-columns:repeat(2,1fr)}}
 @media print{@page{size:landscape;margin:8mm}body>*:not(#wgp-parent){display:none!important}@P{position:static!important;overflow:visible!important;background:#fff!important}@P .noprint{display:none!important}@P .section{box-shadow:none;border:none;padding:0}@P .container{max-width:none;padding:0}}
+
+@P .banner-card.ton-r,@P .note-badge.ton-r{background:#dc2626;border-color:#991b1b;color:#fff}
+@P .banner-card.ton-v,@P .note-badge.ton-v{background:#15803d;border-color:#166534;color:#fff}
+@P .banner-card.ton-b,@P .note-badge.ton-b{background:#1d4ed8;border-color:#1e40af;color:#fff}
+@P .banner-card[class*="ton-"] h3,@P .banner-card[class*="ton-"] .value,@P .banner-card[class*="ton-"] .sub{color:#fff}
+@P .module-card.neuf{border:2px solid var(--accent);background:#fff7d6;animation:wgpLueur 1.6s ease-in-out infinite}
+@keyframes wgpLueur{0%,100%{box-shadow:0 0 0 0 rgba(212,175,55,.2)}50%{box-shadow:0 0 18px 4px rgba(212,175,55,.85)}}
 `.replace(/@P/g,"#wgp-parent");
 
 async function wgpEnterParent(c){

@@ -118,6 +118,17 @@
     });
     l.scrollTop = l.scrollHeight;
   }
+  /* Ressources des enseignants : ajoutées à l'espace parent si mon_espace ne les fournit pas */
+  if (api() && api().monEspace && api().resListeParent) {
+    var base = api().monEspace;
+    api().monEspace = async function () {
+      var d = await base.apply(this, arguments);
+      if (d && !Array.isArray(d.ressources)) {
+        try { d.ressources = await api().resListeParent() || []; } catch (e) { console.warn("Ressources :", e.message); }
+      }
+      return d;
+    };
+  }
   var tick = 0;
   setInterval(async function () {
     var m = mode();
