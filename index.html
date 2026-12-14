@@ -31,7 +31,7 @@
 
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="wgp-supabase.js"></script>
+<script src="wgp-supabase.js?v=egress2"></script>
 <script>
 /* Version de l'application : modifiée par tools/bump_version.py */
 window.WGP_VERSION="1.0.0";
@@ -7106,12 +7106,12 @@ PVX.dash=D=>{
  setInterval(async()=>{
   try{
    const p=document.getElementById("plat");
-   if(!p||p.hidden||PSX.tab!=="dash")return;
+   if(document.hidden||!p||p.hidden||PSX.tab!=="dash")return;
    const c=window.WGPSupabase&&WGPSupabase.ctx();
    if(c&&c.admin){await WGPSupabase.refreshAdmin()}
    platDraw();
   }catch(e){}
- },30000);
+ },120000);
 })();
 </script>
 
@@ -8745,7 +8745,7 @@ function sv(k,a){return'<svg fill="none" stroke="currentColor" '+(a||"")+'viewBo
 function canComm(){return role==="direction"||role==="censeur"}
 var wUn=null,wUnT=0;
 function setUn(){var p=R.querySelector(".stat-pill[data-a=grp]");if(p&&wUn!==null){p.style.display="";var v=p.querySelector(".value");v.setAttribute("data-target",wUn);v.textContent=wUn}}
-function loadUn(){if(Date.now()-wUnT<8000||!R.querySelector(".stat-pill[data-a=grp]"))return;wUnT=Date.now();try{if(typeof needCloud==="function"&&!needCloud())return;WGPSupabase.ecoleMsgListe().then(function(L){var f={};(L||[]).forEach(function(x){if(x.de==="parent"&&!x.lu)f[x.fil]=1});wUn=Object.keys(f).length;setUn()}).catch(function(){})}catch(e){}}
+function loadUn(){if(Date.now()-wUnT<60000||!R.querySelector(".stat-pill[data-a=grp]"))return;wUnT=Date.now();try{if(typeof needCloud==="function"&&!needCloud())return;WGPSupabase.ecoleMsgNonLus().then(function(n){wUn=n;setUn()}).catch(function(){})}catch(e){}}
 function cUnread(){return(COMM.match(/message-item unread/g)||[]).length}
 function render(){
  var th=curTheme(),G=groups(),exam=null,reg=[];

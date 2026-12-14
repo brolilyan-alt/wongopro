@@ -1,10 +1,14 @@
 /* =====================================================================
-   WonGoPro · backend Supabase pour WGPStore  (version corrigée + synchro multi-comptes)
-   NOUVEAU : tous les comptes d'un lycée (direction, secrétariat, censeur…) partagent
-   désormais les mêmes données EN DIRECT :
+   WonGoPro · backend Supabase pour WGPStore  (version corrigée + synchro multi-comptes + OPTIMISATION EGRESS)
+   Tous les comptes d'un lycée (direction, secrétariat, censeur…) partagent les mêmes données EN DIRECT :
      - chaque enregistrement est FUSIONNÉ avec la version du serveur (plus d'écrasement) ;
-     - chaque appareil relit le serveur toutes les 15 s et fusionne les changements des collègues ;
+     - chaque appareil vérifie toutes les 15 s un simple NUMÉRO DE VERSION (quelques octets) et ne
+       télécharge les données que si un collègue a modifié quelque chose ;
+     - l'écriture « voie rapide » ne lit plus le serveur quand personne d'autre n'a écrit ;
+     - logo / cachets / signatures de l'espace parent : téléchargés une seule fois puis mis en cache ;
      - si le serveur refuse l'écriture (droits du rôle), un message l'indique au lieu de rester silencieux.
+   Compatible avec l'ancien SQL : si les colonnes « version » / « updated_at » n'existent pas encore,
+   le code retombe automatiquement sur l'ancien fonctionnement (exécutez wgp-egress-optim.sql pour activer le gain).
    Les clés URL + « anon » sont PUBLIQUES. N'y mettez JAMAIS « service_role ».
    ===================================================================== */
 (function () {
@@ -23,7 +27,7 @@
   var REG_KEY     = "wgp_registry";
   var KV_RE       = /^(bacblanc|wongopro)\.|^wp\./;
   var FORMULES = ["basic", "moyen", "premium"], PERIODES = ["mensuel", "semestriel", "annuel"];
-  var cache = {}, ctx = null, pending = {}, timers = {}, known = null, adminBase = {};
+  var cache = {}, ctx = null, pending = {}, timers = {}, known = null, adminBase = {}, adminVer = {};
 
   function phoneToEmail(tel) { return String(tel).replace(/\D/g, "") + "@tel.wongopro.app"; }
   function normIdent(x) { return String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, ""); }
@@ -71,9 +75,35 @@
   function isSchool() { return !!(ctx && ctx.etab && !ctx.admin && !ctx.parent && !ctx.mustChange); }
 
   /* =====================================================================
+     LECTURES / ÉCRITURES etab_data AVEC NUMÉRO DE VERSION (tolérantes si la colonne n'existe pas encore)
+     ===================================================================== */
+  async function getDataRow(id) {
+    var r = await sb.from("etab_data").select("data,version").eq("etab_id", id).maybeSingle();
+    if (r.error && /version/i.test(r.error.message || "")) r = await sb.from("etab_data").select("data").eq("etab_id", id).maybeSingle();
+    return r;
+  }
+  async function getKvRows(id) {
+    var r = await sb.from("etab_kv").select("key,value,updated_at").eq("etab_id", id);
+    if (r.error && /updated_at/i.test(r.error.message || "")) r = await sb.from("etab_kv").select("key,value").eq("etab_id", id);
+    return r;
+  }
+  async function updData(id, obj, ver) {
+    var q = sb.from("etab_data").update({ data: obj }).eq("etab_id", id);
+    if (ver != null) q = q.eq("version", ver);
+    var r = await q.select("etab_id,version");
+    if (r.error && ver == null && /version/i.test(r.error.message || "")) r = await sb.from("etab_data").update({ data: obj }).eq("etab_id", id).select("etab_id");
+    return r;
+  }
+  function maxStamp(rows) {
+    var m = "1970-01-01T00:00:00Z";
+    (rows || []).forEach(function (r) { if (r.updated_at && r.updated_at > m) m = r.updated_at; });
+    return m;
+  }
+
+  /* =====================================================================
      MODE HORS LIGNE (direction uniquement)
      ===================================================================== */
-  var OFF = { pwdMem: null, dirty: {}, kvq: {}, outbox: [], base: {}, lists: {}, netDown: false, syncing: false, needLogin: false, session: "", lastSync: 0, queuedAt: 0, listeners: [] };
+  var OFF = { pwdMem: null, dirty: {}, kvq: {}, outbox: [], base: {}, lists: {}, ver: {}, kvSince: {}, netDown: false, syncing: false, needLogin: false, session: "", lastSync: 0, queuedAt: 0, listeners: [] };
   var ACTIVE_KEY = "wgp_off_active";
   function delay(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   function isNetErr(e) {
@@ -161,21 +191,38 @@
     return JSON.stringify(x === undefined ? null : x);
   }
 
-  /* ---------- ENVOI des données d'un lycée : lecture serveur → fusion → écriture (tous les rôles) ---------- */
+  /* ---------- ENVOI des données d'un lycée ----------
+     VOIE RAPIDE : si personne n'a écrit depuis notre dernière lecture (même numéro de version), on écrit
+                   directement, sans rien télécharger.
+     VOIE LENTE  : un collègue a écrit entre-temps (ou version inconnue) → lecture serveur → fusion → écriture. */
   async function syncData(id) {
-    var key = DATA_PREFIX + id, r;
-    var oursStr = cache[key];                                   /* version locale au moment de l'envoi */
-    try { r = await sb.from("etab_data").select("data").eq("etab_id", id).single(); } catch (e) { r = { error: e }; }
+    var key = DATA_PREFIX + id, r, u, merged, s;
+    var oursStr = cache[key], ours = {}, base = {};
+    try { ours = JSON.parse(oursStr || "{}"); } catch (e) {}
+    try { base = JSON.parse(OFF.base[id] || "{}"); } catch (e) {}
+
+    if (OFF.ver[id] != null) {
+      s = oursStr || "{}";
+      try { u = await updData(id, JSON.parse(stripHashes(s)), OFF.ver[id]); } catch (e) { u = { error: e }; }
+      if (u.error && isNetErr(u.error)) { OFF.netDown = true; if (persistable()) { OFF.dirty[id] = 2; persistSoon(); } emit(); return false; }
+      if (!u.error && u.data && u.data.length) {
+        OFF.ver[id] = u.data[0].version; OFF.base[id] = s;
+        delete OFF.dirty[id]; OFF.netDown = false;
+        persistSoon(); emit();
+        return true;
+      }
+      /* 0 ligne (un collègue a écrit) ou erreur : on passe à la voie lente, qui fusionne */
+    }
+
+    try { r = await getDataRow(id); } catch (e) { r = { error: e }; }
     if (r.error || !r.data) {
       if (isNetErr(r.error || {})) { OFF.netDown = true; if (persistable()) { OFF.dirty[id] = 2; persistSoon(); } }
       else if (persistable()) OFF.needLogin = true;
       emit(); return false;
     }
-    var theirs = r.data.data || {}, ours = {}, base = {};
-    try { ours = JSON.parse(oursStr || "{}"); } catch (e) {}
-    try { base = JSON.parse(OFF.base[id] || "{}"); } catch (e) {}
-    var merged = merge(base, ours, theirs), s = JSON.stringify(merged), u;
-    try { u = await sb.from("etab_data").update({ data: JSON.parse(stripHashes(s)) }).eq("etab_id", id).select("etab_id"); } catch (e) { u = { error: e }; }
+    var theirs = r.data.data || {};
+    merged = merge(base, ours, theirs); s = JSON.stringify(merged);
+    try { u = await updData(id, JSON.parse(stripHashes(s)), null); } catch (e) { u = { error: e }; }
     if (u.error) {
       if (isNetErr(u.error)) { OFF.netDown = true; if (persistable()) { OFF.dirty[id] = 2; persistSoon(); } }
       else if (/LIMITE_ELEVES/.test(u.error.message || "")) {
@@ -190,6 +237,7 @@
       emit(); return false;
     }
     OFF.base[id] = s;
+    if (u.data[0] && u.data[0].version != null) OFF.ver[id] = u.data[0].version; else delete OFF.ver[id];
     delete OFF.dirty[id]; OFF.netDown = false;
     if (cache[key] === oursStr) {                               /* rien n'a été tapé entre-temps : on adopte la version fusionnée */
       if (!same(merged, ours)) { cache[key] = s; try { Store.load(); draw(); } catch (e) {} }
@@ -264,6 +312,7 @@
     var st = null; try { st = await idbGet("state:" + uid); } catch (e) {}
     if (!st || !st.ctx || !st.ctx.etab) return null;
     cache = st.cache || {}; OFF.base = st.base || {}; OFF.dirty = st.dirty || {}; OFF.kvq = st.kvq || {}; OFF.outbox = st.outbox || []; OFF.lists = st.lists || {};
+    OFF.ver = {}; OFF.kvSince = {};     /* versions inconnues hors ligne → la 1re synchro passera par la voie lente (fusion) */
     ctx = { profil: st.ctx.profil, etab: st.ctx.etab, abo: st.ctx.abo, admin: false, offline: true };
     OFF.session = "offline"; OFF.netDown = true;
     try { localStorage.setItem(ACTIVE_KEY, uid); } catch (e) {}
@@ -278,7 +327,7 @@
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") flushAll(); });
   window.addEventListener("pagehide", flushAll);
 
-  /* Tous les comptes du lycée : même chemin (lecture → fusion → écriture), jamais d'écrasement du travail des collègues */
+  /* Tous les comptes du lycée : même chemin, jamais d'écrasement du travail des collègues */
   async function pushData(id, v) {
     if (!ctx || !id || isAdmin()) return;
     if (persistable()) {
@@ -301,8 +350,10 @@
       return;
     }
     adminBase[id] = v;
+    delete adminVer[id];   /* la version serveur a changé : elle sera relue au prochain rafraîchissement */
   }
 
+  /* ROLEX : couvert par pullAll() (version) ; on ne garde que la vérification au retour sur l'onglet */
   async function syncRolex() {
     if (!ctx || !ctx.etab || isAdmin()) return;
     var r = await sb.from("etab_data").select("rolex:data->ROLEX").eq("etab_id", ctx.etab.id).maybeSingle();
@@ -316,9 +367,9 @@
     try { Store.load(); draw(); } catch (e) {}
   }
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") syncRolex(); });
-  setInterval(function () { if (document.visibilityState === "visible") syncRolex(); }, 60000);
 
-  /* ---------- RELECTURE périodique : on récupère les modifications des collègues (secrétariat ↔ direction…) ---------- */
+  /* ---------- RELECTURE périodique : on récupère les modifications des collègues (secrétariat ↔ direction…) ----------
+     Toutes les 15 s on ne lit que le NUMÉRO DE VERSION ; les données ne sont téléchargées que s'il a changé. */
   var pulling = false;
   async function pullAll() {
     if (pulling || !isSchool() || ctx.offline || !navigator.onLine) return;
@@ -328,20 +379,33 @@
     if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;           /* pas de rafraîchissement pendant la saisie */
     pulling = true;
     try {
-      var changed = false, r = await sb.from("etab_data").select("data").eq("etab_id", id).maybeSingle();
-      if (!r.error && r.data && !pending[key]) {
-        var theirs = r.data.data || {}, base = {}, ours = {};
-        try { base = JSON.parse(OFF.base[id] || "{}"); ours = JSON.parse(cache[key] || "{}"); } catch (e) {}
-        if (!same(base, theirs)) {
-          var merged = merge(base, ours, theirs);
-          cache[key] = JSON.stringify(merged); OFF.base[id] = JSON.stringify(theirs); changed = true;
-          if (!same(merged, theirs)) schedule(key, function () { return pushData(id, cache[key]); });
+      var changed = false, need = true;
+      var v = await sb.from("etab_data").select("version").eq("etab_id", id).maybeSingle();
+      if (!v.error && v.data && v.data.version != null) need = (v.data.version !== OFF.ver[id]);   /* sinon (SQL pas à jour) : ancien comportement */
+      if (need) {
+        var r = await getDataRow(id);
+        if (!r.error && r.data && !pending[key]) {
+          var theirs = r.data.data || {}, base = {}, ours = {};
+          try { base = JSON.parse(OFF.base[id] || "{}"); ours = JSON.parse(cache[key] || "{}"); } catch (e) {}
+          if (r.data.version != null) OFF.ver[id] = r.data.version;
+          if (!same(base, theirs)) {
+            var merged = merge(base, ours, theirs);
+            cache[key] = JSON.stringify(merged); OFF.base[id] = JSON.stringify(theirs); changed = true;
+            if (!same(merged, theirs)) schedule(key, function () { return pushData(id, cache[key]); });
+          }
         }
       }
-      var kv = await sb.from("etab_kv").select("key,value").eq("etab_id", id);
-      if (!kv.error && kv.data) kv.data.forEach(function (x) {
-        if (!pending[x.key] && !(x.key in OFF.kvq) && cache[x.key] !== x.value) { cache[x.key] = x.value; changed = true; }
-      });
+      /* etab_kv : seulement les lignes modifiées depuis la dernière lecture */
+      var since = OFF.kvSince[id] || "1970-01-01T00:00:00Z", since2 = since, kv, legacy = false;
+      kv = await sb.from("etab_kv").select("key,value,updated_at").eq("etab_id", id).gt("updated_at", since);
+      if (kv.error && /updated_at/i.test(kv.error.message || "")) { legacy = true; kv = await sb.from("etab_kv").select("key,value").eq("etab_id", id); }
+      if (!kv.error && kv.data) {
+        kv.data.forEach(function (x) {
+          if (x.updated_at && x.updated_at > since2) since2 = x.updated_at;
+          if (!pending[x.key] && !(x.key in OFF.kvq) && cache[x.key] !== x.value) { cache[x.key] = x.value; changed = true; }
+        });
+        if (!legacy) OFF.kvSince[id] = since2;
+      }
       if (changed) { try { Store.load(); draw(); } catch (e) {} persistSoon(); }
     } catch (e) { /* réseau : on réessaiera */ }
     finally { pulling = false; }
@@ -362,8 +426,12 @@
     if (r && r.error && persistable() && isNetErr(r.error)) queueKv(k, null);
   }
   async function refreshData() {
-    var d = await sb.from("etab_data").select("data").eq("etab_id", ctx.etab.id).single();
-    if (d.data) { cache[DATA_PREFIX + ctx.etab.id] = JSON.stringify(d.data.data || {}); OFF.base[ctx.etab.id] = cache[DATA_PREFIX + ctx.etab.id]; }
+    var d = await getDataRow(ctx.etab.id);
+    if (d.data) {
+      cache[DATA_PREFIX + ctx.etab.id] = JSON.stringify(d.data.data || {});
+      OFF.base[ctx.etab.id] = cache[DATA_PREFIX + ctx.etab.id];
+      if (d.data.version != null) OFF.ver[ctx.etab.id] = d.data.version; else delete OFF.ver[ctx.etab.id];
+    }
   }
 
   /* ---------- registre de l'administrateur  ↔  tables ---------- */
@@ -417,22 +485,47 @@
     if (errs.length) { console.error("sync admin", errs); say("Synchronisation admin incomplète : " + errs[0]); }
   }
 
+  /* Administrateur : on ne télécharge les données d'un établissement que si sa version a changé depuis la dernière lecture */
   async function enterAdmin(p) {
     await flushAll();
     var res = await Promise.all([
       sb.from("etablissements").select("*").order("created_at"),
       sb.from("abonnements").select("*"),
-      sb.from("etab_data").select("etab_id,data"),
+      sb.from("etab_data").select("etab_id,version"),
       sb.from("plateforme_config").select("*").eq("id", 1).maybeSingle(),
       sb.from("plateforme_prive").select("data").eq("id", 1).maybeSingle()
     ]);
+    var legacy = false;
+    if (res[2].error && /version/i.test(res[2].error.message || "")) {       /* SQL pas encore à jour : ancien fonctionnement */
+      legacy = true; res[2] = await sb.from("etab_data").select("etab_id,data");
+    }
     for (var i = 0; i < 3; i++) if (res[i].error) throw new Error(res[i].error.message);
     var cfg = res[3].data || {}, prive = (res[4].data && res[4].data.data) || {};
     var etabs = res[0].data || [], abos = res[1].data || [], datas = res[2].data || [];
 
-    cache = {}; known = { etabs: {}, abo: {}, cfg: "", prive: "" };
-    adminBase = {};
-    datas.forEach(function (d) { cache[DATA_PREFIX + d.etab_id] = adminBase[d.etab_id] = JSON.stringify(d.data || {}); });
+    var keep = {}, keepBase = {}, keepVer = {};
+    if (!legacy) datas.forEach(function (d) {
+      var k = DATA_PREFIX + d.etab_id;
+      if (adminVer[d.etab_id] != null && adminVer[d.etab_id] === d.version && (k in cache) && adminBase[d.etab_id] != null) {
+        keep[k] = cache[k]; keepBase[d.etab_id] = adminBase[d.etab_id]; keepVer[d.etab_id] = d.version;
+      }
+    });
+    cache = keep; adminBase = keepBase; adminVer = keepVer;
+    known = { etabs: {}, abo: {}, cfg: "", prive: "" };
+
+    if (legacy) {
+      datas.forEach(function (d) { cache[DATA_PREFIX + d.etab_id] = adminBase[d.etab_id] = JSON.stringify(d.data || {}); });
+    } else {
+      var need = datas.filter(function (d) { return !((DATA_PREFIX + d.etab_id) in cache); }).map(function (d) { return d.etab_id; });
+      for (var j = 0; j < need.length; j += 10) {
+        var rd = await sb.from("etab_data").select("etab_id,data,version").in("etab_id", need.slice(j, j + 10));
+        if (rd.error) throw new Error(rd.error.message);
+        rd.data.forEach(function (d) {
+          cache[DATA_PREFIX + d.etab_id] = adminBase[d.etab_id] = JSON.stringify(d.data || {});
+          adminVer[d.etab_id] = d.version;
+        });
+      }
+    }
 
     var reg = Object.assign({}, cfg.reglages || {});
     reg.admin = { id: p.identifiant || "admin", nom: p.nom || "Administrateur" };
@@ -503,8 +596,8 @@
     var res = await Promise.all([
       sb.from("etablissements").select("*").eq("id", id).single(),
       sb.from("abonnements").select("*").eq("etab_id", id).single(),
-      sb.from("etab_data").select("data").eq("etab_id", id).maybeSingle(),
-      sb.from("etab_kv").select("key,value").eq("etab_id", id),
+      getDataRow(id),
+      getKvRows(id),
       sb.from("plateforme_config").select("*").eq("id", 1).maybeSingle()
     ]);
     var e = res[0].data, a = res[1].data, d = res[2].data, kv = res[3].data || [], cfg = res[4].data || {};
@@ -516,6 +609,8 @@
     cache[DATA_PREFIX + id] = JSON.stringify(d.data || {});
     kv.forEach(function (r) { cache[r.key] = r.value; });
     OFF.base = {}; OFF.base[id] = cache[DATA_PREFIX + id]; OFF.dirty = {}; OFF.kvq = {}; OFF.outbox = []; OFF.lists = {}; OFF.session = ""; OFF.needLogin = false;
+    OFF.ver = {}; if (d.version != null) OFF.ver[id] = d.version;
+    OFF.kvSince = {}; OFF.kvSince[id] = maxStamp(kv);
     if (st) {
       OFF.outbox = st.outbox || []; OFF.lists = st.lists || {}; OFF.kvq = st.kvq || {};
       if (st.dirty && st.dirty[id]) {
@@ -551,6 +646,7 @@
       return r.data === undefined || r.data === null ? (Array.isArray(dflt) ? [] : dflt) : r.data;
     };
   }
+  var urlMemo = {};   /* URL signées réutilisées : le navigateur peut alors garder le PDF en cache */
   window.WGPSupabase = {
     sb: sb,
     ctx: function () { return ctx; },
@@ -561,7 +657,12 @@
     /* force une relecture immédiate des données partagées du lycée */
     rafraichir: function () { return pullAll(); },
 
+    /* Réglages publics (fonds, tarifs…) : au plus une lecture toutes les 10 minutes par appareil */
     loadPublic: async function () {
+      try {
+        var t = +localStorage.getItem("wgp_pub_t") || 0, c0 = JSON.parse(localStorage.getItem(REG_KEY) || "null");
+        if (c0 && c0.fin && c0.fin.tarif && Date.now() - t < 600000) return { cached: true };
+      } catch (e) {}
       var r = await sb.from("plateforme_config").select("depot,appel,tarifs,reglages").eq("id", 1).maybeSingle();
       var d = r.data; if (!d) return null;
       try {
@@ -569,6 +670,7 @@
         Object.assign(cur, d.reglages || {});
         cur.fin = cur.fin || {}; cur.fin.tarif = d.tarifs || {}; cur.fin.contact = { depot: d.depot || "", appel: d.appel || "" };
         localStorage.setItem(REG_KEY, JSON.stringify(cur));
+        localStorage.setItem("wgp_pub_t", String(Date.now()));
       } catch (e) {}
       return d;
     },
@@ -621,6 +723,14 @@
     justEnvoyer: rpcOr("just_envoyer", function (o) { return { p_sid: o.sid, p_key: o.key, p_date: o.date || "", p_mat: o.mat || "", p_motif: o.motif }; }, null),
     /* ---- côté école ---- */
     ecoleMsgListe: rpcOr("msg_ecole_liste", function () { return undefined; }, []),
+    /* compteur de fils non lus : un simple entier (au lieu de télécharger toute la liste) */
+    ecoleMsgNonLus: async function () {
+      var r = await sb.rpc("msg_ecole_nonlus");
+      if (!r.error) return (r.data | 0);
+      var L = await window.WGPSupabase.ecoleMsgListe(), f = {};      /* SQL pas encore à jour : ancien calcul */
+      (L || []).forEach(function (x) { if (x.de === "parent" && !x.lu) f[x.fil] = 1; });
+      return Object.keys(f).length;
+    },
     ecoleMsgRepondre: rpcOr("msg_ecole_repondre", function (fil, corps) { return { p_fil: fil, p_corps: corps }; }, null),
     ecoleMsgLu: rpcOr("msg_ecole_lu", function (fil) { return { p_fil: fil }; }, null),
     ecoleMsgNouveau: rpcOr("msg_ecole_nouveau", function (o) { return { p_sujet: o.sujet || "", p_corps: o.corps || "", p_sids: o.sids || [] }; }, null),
@@ -644,7 +754,8 @@
     resListeParent: rpcOr("res_liste_parent", function () { return undefined; }, []),
     resChemin: rpcOr("res_chemin", function (id) { return { p_id: id }; }, null),
     resUpload: async function (path, file) {
-      var r = await sb.storage.from("ressources").upload(path, file, { contentType: "application/pdf", upsert: false });
+      /* cacheControl long : chaque fichier a un chemin unique (upsert:false), il peut donc être gardé en cache */
+      var r = await sb.storage.from("ressources").upload(path, file, { contentType: "application/pdf", upsert: false, cacheControl: "31536000" });
       if (r.error) throw new Error(r.error.message || "Échec de l'envoi du fichier");
       return r.data;
     },
@@ -652,11 +763,18 @@
       if (!path) return;
       var r = await sb.storage.from("ressources").remove([path]);
       if (r.error) console.warn("resDeleteFile", r.error);
+      delete urlMemo[path];
     },
+    /* URL signée réutilisée tant qu'elle est valide : même URL = le navigateur ne retélécharge pas le PDF */
     resSignedUrl: async function (path, seconds) {
-      var r = await sb.storage.from("ressources").createSignedUrl(path, seconds || 60);
+      var m = urlMemo[path];
+      if (m && m.exp > Date.now() + 30000) return m.url;
+      var s = seconds && seconds > 600 ? seconds : 3600;
+      var r = await sb.storage.from("ressources").createSignedUrl(path, s);
       if (r.error) throw new Error(r.error.message || "URL signée impossible");
-      return r.data && r.data.signedUrl;
+      var u = r.data && r.data.signedUrl;
+      if (u) urlMemo[path] = { url: u, exp: Date.now() + s * 1000 };
+      return u;
     },
 
     apercuCode: async function (nom) {
@@ -693,7 +811,7 @@
       return { id: ctx.etab.id, serie: ctx.etab.serie, code: ctx.etab.code };
     },
 
-    logout: async function () { await flushAll(); await sb.auth.signOut(); cache = {}; ctx = null; known = null; location.reload(); },
+    logout: async function () { await flushAll(); await sb.auth.signOut(); cache = {}; ctx = null; known = null; adminVer = {}; adminBase = {}; location.reload(); },
 
     activer: function (p) { return sb.rpc("activer_abonnement", p); },
     fixerGratuit: function (type, val) { return sb.rpc("fixer_gratuit", { p_type: type, p_val: val }); },
@@ -736,7 +854,24 @@
       for (var i = localStorage.length - 1; i >= 0; i--) { var k = localStorage.key(i); if (/^sb-.*-auth-token/.test(k)) localStorage.removeItem(k); }
       localStorage.removeItem(ACTIVE_KEY);
     } catch (e) {}
-    cache = {}; ctx = null; known = null; location.reload();
+    cache = {}; ctx = null; known = null; adminVer = {}; adminBase = {}; location.reload();
+  };
+
+  /* Espace parent : logo / cachets / signatures téléchargés une seule fois, puis servis depuis le cache de l'appareil.
+     mon_espace() ne renvoie plus que l'empreinte « brand_h » ; les images ne sont relues que si elle change. */
+  API.monEspace = async function () {
+    var d = await ORIG.monEspace.apply(this, arguments);
+    if (!d || !d.etab || !d.etab.brand_h) return d;            /* ancien SQL : les images sont déjà dans la réponse */
+    var k = "wgp_brand_" + (d.etab.code || ""), c = null;
+    try { c = JSON.parse(localStorage.getItem(k) || "null"); } catch (e) {}
+    if (!c || c.h !== d.etab.brand_h) {
+      try {
+        var r = await sb.rpc("mon_espace_logos");
+        if (!r.error && r.data) { c = r.data; try { localStorage.setItem(k, JSON.stringify(c)); } catch (e) {} }
+      } catch (e) {}
+    }
+    if (c) Object.assign(d.etab, { logo: c.logo, cachet: c.cachet, sign: c.sign, censCachet: c.censCachet, censSign: c.censSign });
+    return d;
   };
 
   ["msgListe", "ecoleMsgListe", "ecoleConvListe", "ecoleJustListe", "resListeEcole", "listerComptes"].forEach(function (name) {
