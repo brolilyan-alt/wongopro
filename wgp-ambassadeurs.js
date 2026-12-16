@@ -279,7 +279,7 @@ function nouveau() {
       var a = r.data.ambassadeur; refresh();
       if (r.data.avertissement) T(r.data.avertissement);
       setTimeout(function () {
-        modal("Compte créé", '<p>Transmettez ces accès à l\'ambassadeur (le mot de passe ne sera plus consultable) :</p><div class="ax-cred">Espace : ' + E(baseUrl() + "#ambassadeur") + "<br>Identifiant : " + E(a.identifiant) + "<br>Mot de passe : " + E(val(m, "pwd")) + "<br>Lien d'affiliation : " + E(lien(a.code)) + "</div>", null);
+        modal("Compte créé", '<p>Transmettez ces accès à l\'ambassadeur (le mot de passe ne sera plus consultable) :</p><div class="ax-cred">Espace : ' + E(baseUrl()) + "<br>Identifiant : " + E(a.identifiant) + "<br>Mot de passe : " + E(val(m, "pwd")) + "<br>Lien d'affiliation : " + E(lien(a.code)) + "</div>", null);
       }, 50);
     });
   o.querySelector('[name="photo"]').onchange = function () {
@@ -431,11 +431,30 @@ async function boot(n) {
   } catch (e) { }
   showLogin();
 }
+/* Connexion depuis la page commune (écoles + ambassadeurs) */
+async function profilAmb(uid) { var r = await sb().from("ambassadeurs").select("statut").eq("user_id", uid).maybeSingle(); return r.data; }
+function entrer() { history.replaceState(null, "", location.pathname + "#ambassadeur"); openDash(); }
+async function connexion(ident, pw) {
+  var id = String(ident).trim().toLowerCase();
+  if (!sb() || !/^[a-z0-9._-]{3,30}(@wongopro\.com)?$/.test(id)) return false;
+  var r = await sb().auth.signInWithPassword({ email: id.indexOf("@") > 0 ? id : id + "@wongopro.com", password: pw });
+  if (r.error) return false;                       // la connexion « école » prend le relais
+  var me = await profilAmb(r.data.user.id); if (!me) return false;
+  if (me.statut === "desactive") { await sb().auth.signOut(); throw new Error("Compte désactivé. Contactez WonGoPro."); }
+  entrer(); return true;
+}
+async function reprendre() {
+  try {
+    var s = await sb().auth.getSession(); if (!s.data || !s.data.session) return false;
+    var me = await profilAmb(s.data.session.user.id); if (!me || me.statut === "desactive") return false;
+    entrer(); return true;
+  } catch (e) { return false; }
+}
 function route() { var h = location.hash.toLowerCase(), q = new URLSearchParams(location.search); if (h === "#ambassadeur" || q.has("amb")) boot(); }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", route); else route();
 window.addEventListener("hashchange", route);
 
-window.WGP_AMB = { attach: attach, onPaiement: onPaiement, onRecDel: onRecDel, reconcilier: reconcilier, refresh: refresh, go: go, nouveau: nouveau, modifier: modifier, mdp: mdp,
+window.WGP_AMB = { connexion: connexion, reprendre: reprendre, attach: attach, onPaiement: onPaiement, onRecDel: onRecDel, reconcilier: reconcilier, refresh: refresh, go: go, nouveau: nouveau, modifier: modifier, mdp: mdp,
   statut: statut, valider: valider, payer: payer, pf: pf, primeCalc: primeCalc, primeValider: primeValider, primePayer: primePayer, exDef: exDef, copy: copier,
   ck: function (id, on) { if (on) AX.ck[id] = 1; else delete AX.ck[id]; redraw(); }, ex: function (e) { AX.ex = e; AX.pb = ""; AX.pdef = false; redraw(); } };
 })();

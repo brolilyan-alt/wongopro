@@ -33,7 +33,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="wgp-supabase.js?v=egress2"></script>
 <script src="wgp-messagerie.js?v=3" defer></script>
-<script src="wgp-ambassadeurs.js?v=2" defer></script>
+<script src="wgp-ambassadeurs.js?v=3" defer></script>
 <script>
 /* Version de l'application : modifiée par tools/bump_version.py */
 window.WGP_VERSION="1.0.0";
@@ -5304,7 +5304,8 @@ async function doLogin(){
   if(!u0||!p){pe.textContent="Saisissez votre identifiant (ou téléphone) et votre mot de passe";return}
   if(/^wgp-?\d+$/i.test(u0)){pe.textContent="L'accès des parents sera disponible prochainement.";return}
   pe.textContent="Connexion…";
-  try{const c=await WGPSupabase.login(wgpIsPhone(u0)?wgpNormTel(u0):u0,p);tries=0;pe.textContent="";wgpEnterCloud(c)}
+  try{if(window.WGP_AMB&&await WGP_AMB.connexion(u0,p)){tries=0;pe.textContent="";$("lp").value="";return}
+    const c=await WGPSupabase.login(wgpIsPhone(u0)?wgpNormTel(u0):u0,p);tries=0;pe.textContent="";wgpEnterCloud(c)}
   catch(e){if(++tries>=5){lock=Date.now()+30000;tries=0}pe.textContent=(e&&e.message)||"Identifiant ou mot de passe incorrect"}
 }
 async function doCreateEtab(){
@@ -5343,7 +5344,9 @@ async function doCreateEtab(){
 /* Reprise automatique de la session Supabase au chargement de la page */
 (async function(){
   if(!window.WGPSupabase)return;
-  try{const c=await WGPSupabase.restore();if(c)wgpEnterCloud(c)}catch(e){console.warn("restore",e)}
+  if(document.readyState==="loading")await new Promise(r=>document.addEventListener("DOMContentLoaded",r,{once:true}));
+  try{if(location.hash==="#ambassadeur"||(window.WGP_AMB&&await WGP_AMB.reprendre()))return;
+    const c=await WGPSupabase.restore();if(c)wgpEnterCloud(c)}catch(e){console.warn("restore",e)}
 })();
 
 /* ===== Finances Secrétariat + reçus de paiement ===== */
