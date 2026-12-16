@@ -269,7 +269,7 @@ function nouveau() {
   var photo = null, lecture = null;
   var o = modal("Nouvel ambassadeur",
     '<label>Prénom</label><input name="prenom"><label>Nom</label><input name="nom"><label>Numéro de téléphone</label><input name="tel" type="tel" placeholder="ex. 077 00 00 00"><label>Photo</label><input name="photo" type="file" accept="image/*"><img data-apercu alt="Aperçu de la photo" style="display:none;width:88px;height:88px;border-radius:50%;object-fit:cover;margin-top:8px">' +
-    '<label>Identifiant de connexion</label><input name="ident" autocapitalize="off" placeholder="ex. jean.mba"><label>Mot de passe sécurisé (10 caractères min.)</label><div style="display:flex;gap:8px"><input name="pwd" value="' + E(genPwd()) + '"><button type="button" class="ax-btn g" data-gen>↻</button></div>' +
+    '<label>Identifiant de connexion</label><input name="ident" autocapitalize="off" placeholder="ex. jean.mba"><label>Mot de passe provisoire (10 caractères min.)</label><div style="display:flex;gap:8px"><input name="pwd" value="' + E(genPwd()) + '"><button type="button" class="ax-btn g" data-gen>↻</button></div>' +
     '<label>Catégorie</label><select name="cat"><option value="classique">Ambassadeur Classique — 7 % de commission</option><option value="fondateur">Ambassadeur Fondateur — 20 % + prime annuelle 5 %</option></select>',
     "Créer le compte", async function (m) {
       if (lecture) await lecture;
@@ -279,7 +279,7 @@ function nouveau() {
       var a = r.data.ambassadeur; refresh();
       if (r.data.avertissement) T(r.data.avertissement);
       setTimeout(function () {
-        modal("Compte créé", '<p>Transmettez ces accès à l\'ambassadeur (le mot de passe ne sera plus consultable) :</p><div class="ax-cred">Espace : ' + E(baseUrl()) + "<br>Identifiant : " + E(a.identifiant) + "<br>Mot de passe : " + E(val(m, "pwd")) + "<br>Lien d'affiliation : " + E(lien(a.code)) + "</div>", null);
+        modal("Compte créé", '<p>Transmettez ces accès à l\'ambassadeur. Le mot de passe est provisoire : il devra créer le sien à la première connexion.</p><div class="ax-cred">Espace : ' + E(baseUrl()) + "<br>Identifiant : " + E(a.identifiant) + "<br>Mot de passe provisoire : " + E(val(m, "pwd")) + "<br>Lien d'affiliation : " + E(lien(a.code)) + "</div>", null);
       }, 50);
     });
   o.querySelector('[name="photo"]').onchange = function () {
@@ -297,9 +297,9 @@ function modifier(id) {
   });
 }
 function mdp(id) {
-  modal("Nouveau mot de passe", '<label>Mot de passe (10 caractères min.)</label><input name="pwd" value="' + E(genPwd()) + '"><p class="ax-note">Notez-le avant de valider : il ne sera plus consultable.</p>', "Appliquer", async function (m) {
+  modal("Nouveau mot de passe provisoire", '<label>Mot de passe (10 caractères min.)</label><input name="pwd" value="' + E(genPwd()) + '"><p class="ax-note">Notez-le avant de valider. L\'ambassadeur devra le remplacer à sa prochaine connexion.</p>', "Appliquer", async function (m) {
     var r = await sb().functions.invoke("creer-ambassadeur", { body: { action: "reinitialiser_mdp", ambassadeur_id: id, password: val(m, "pwd") } });
-    var er = await fnErr(r); if (er) throw new Error(er); T("Mot de passe modifié");
+    var er = await fnErr(r); if (er) throw new Error(er); T("Mot de passe provisoire enregistré");
   });
 }
 function statut(id) {
@@ -382,9 +382,46 @@ function showLogin(msg) {
   document.getElementById("am-go").onclick = go_; document.getElementById("am-pw").onkeydown = function (e) { if (e.key === "Enter") go_(); };
   document.getElementById("am-x").onclick = function (e) { e.preventDefault(); closeAmb(); history.replaceState(null, "", location.pathname); };
 }
+/* L'ambassadeur change lui-même son mot de passe (l'actuel est vérifié) */
+function monMdp() {
+  var champ = function (l, n, ac) { return '<label>' + l + '</label><input name="' + n + '" type="password" autocomplete="' + ac + '">'; };
+  modal("Changer mon mot de passe", champ("Mot de passe actuel", "old", "current-password") + champ("Nouveau mot de passe (10 caractères min.)", "p1", "new-password") + champ("Confirmer le nouveau mot de passe", "p2", "new-password"),
+    "Enregistrer", async function (m) {
+      var v = function (n) { return m.querySelector('[name="' + n + '"]').value; };   // sans trim : les espaces comptent
+      if (!v("old")) throw new Error("Saisissez votre mot de passe actuel");
+      if (v("p1").length < 10) throw new Error("Nouveau mot de passe : 10 caractères minimum");
+      if (v("p1") !== v("p2")) throw new Error("Les deux mots de passe ne correspondent pas");
+      if (v("p1") === v("old")) throw new Error("Choisissez un mot de passe différent de l'actuel");
+      var u = await sb().auth.getUser(); if (u.error || !u.data.user) throw new Error("Session expirée : reconnectez-vous");
+      var ok = await sb().auth.signInWithPassword({ email: u.data.user.email, password: v("old") });
+      if (ok.error) throw new Error(/invalid|credentials/i.test(ok.error.message) ? "Mot de passe actuel incorrect" : ok.error.message);
+      var r = await sb().auth.updateUser({ password: v("p1") }); if (r.error) throw new Error(r.error.message);
+      T("Mot de passe modifié");
+    });
+}
+/* Première connexion (ou réinitialisation) : le mot de passe provisoire doit être remplacé */
+function choisirMdp() {
+  var champ = function (l, i) { return '<label>' + l + '</label><input id="' + i + '" type="password" autocomplete="new-password">'; };
+  root().innerHTML = '<div class="am-login"><div class="am-lb"><h2>Créez votre mot de passe</h2><div class="am-mu">Votre mot de passe actuel est provisoire. Choisissez le vôtre pour accéder à votre espace.</div>' +
+    champ("Nouveau mot de passe (10 caractères min.)", "am-n1") + champ("Confirmer le mot de passe", "am-n2") +
+    '<div class="am-err" id="am-er"></div><button class="am-btn" id="am-ok">Enregistrer et continuer</button><p class="am-mu" style="text-align:center;margin-top:14px"><a href="#" id="am-q" style="color:#6b7893">Se déconnecter</a></p></div></div>';
+  var btn = document.getElementById("am-ok"), er = document.getElementById("am-er");
+  btn.onclick = async function () {
+    var p1 = document.getElementById("am-n1").value, p2 = document.getElementById("am-n2").value;
+    if (p1.length < 10) { er.textContent = "10 caractères minimum"; return; }
+    if (p1 !== p2) { er.textContent = "Les deux mots de passe ne correspondent pas"; return; }
+    btn.disabled = true; er.textContent = "Enregistrement…";
+    var r = await sb().auth.updateUser({ password: p1, data: { mdp_provisoire: false } });
+    if (r.error) { btn.disabled = false; er.textContent = /different from the old/i.test(r.error.message) ? "Choisissez un mot de passe différent du provisoire" : r.error.message; return; }
+    T("Mot de passe enregistré"); openDash();
+  };
+  document.getElementById("am-q").onclick = async function (e) { e.preventDefault(); try { await sb().auth.signOut(); } catch (x) { } closeAmb(); location.href = location.pathname; };
+}
 async function openDash() {
   root().innerHTML = '<div class="am-login"><div class="am-lb" style="text-align:center">Chargement de votre espace…</div></div>';
   try {
+    var u = await sb().auth.getUser(); if (u.error) throw u.error;
+    if (u.data.user.user_metadata && u.data.user.user_metadata.mdp_provisoire) { choisirMdp(); return; }
     var c = sb(), tb = must(await c.rpc("amb_tableau_bord")), res = await Promise.all([c.from("ambassadeur_affiliations").select("*").order("created_at", { ascending: false }), c.from("ambassadeur_commissions").select("*").order("date_paiement", { ascending: false })]);
     res.forEach(function (r) { if (r.error) throw r.error; });
     var ph = await c.from("ambassadeurs").select("photo").eq("id", tb.ambassadeur.id).maybeSingle();
@@ -412,7 +449,7 @@ function drawDash(tb, aff, com) {
       (P.length > 1 ? '<div class="am-tw"><table><tr><th>Exercice</th><th class="n">Estimé</th><th class="n">Validé</th><th class="n">Payé</th><th>Statut</th></tr>' + P.slice(1).map(function (p) { return "<tr><td>" + p.exercice + '</td><td class="n">' + fm(p.estime) + '</td><td class="n">' + fm(p.valide) + '</td><td class="n">' + fm(p.paye) + "</td><td>" + bPri(p.statut) + "</td></tr>"; }).join("") + "</table></div>" : "") + "</div>";
   }
   var ban = a.statut === "suspendu" ? '<div class="am-ban"><b>Compte suspendu.</b> ' + E(a.statut_motif || "") + " Vos droits financiers acquis restent consultables.</div>" : "";
-  root().innerHTML = '<div class="am-top"><div class="am-brand"><div class="am-mark">W</div><div><b>WonGo<span>Pro</span></b><small>ESPACE AMBASSADEUR</small></div></div><div class="am-who">' + avatar(a.photo, 36) + '<span>' + E(a.prenom + " " + a.nom) + '</span><button id="am-rf">Actualiser</button><button id="am-lo">Déconnexion</button></div></div>' +
+  root().innerHTML = '<div class="am-top"><div class="am-brand"><div class="am-mark">W</div><div><b>WonGo<span>Pro</span></b><small>ESPACE AMBASSADEUR</small></div></div><div class="am-who">' + avatar(a.photo, 36) + '<span>' + E(a.prenom + " " + a.nom) + '</span><button id="am-mp">Mot de passe</button><button id="am-rf">Actualiser</button><button id="am-lo">Déconnexion</button></div></div>' +
     '<div class="am-wrap">' + ban + '<div class="am-hero"><h1>Bonjour, ' + E(a.prenom) + ' 👋</h1><p>' + E(CAT[a.categorie]) + " · commission de " + tb.taux + " % sur chaque abonnement effectivement payé</p>" + (fond ? '<span class="am-tag">Ambassadeur Fondateur – Promotion fondatrice 2026</span>' : "") +
     '<div class="am-link"><small>MON LIEN PERSONNEL · ' + E(a.code) + '</small><div class="am-url">' + E(L) + '</div><div class="am-row"><button class="am-btn" id="am-cp">Copier le lien</button><button class="am-btn g" id="am-sh">Partager</button></div></div></div>' +
     '<div class="am-kpis">' + K("Établissements affiliés", tb.affilies, "b") + K("Abonnements confirmés", tb.confirmes, "g") + K("En attente de souscription", tb.en_attente_souscription, "o") + K("Commissions générées", fm(tb.total)) + K("Commissions payées", fm(tb.paye), "g") + K("En attente de paiement", fm(tb.a_payer), "o") + K("Taux de commission", tb.taux + " %") + K("Statut du compte", '<span class="ax-b ' + (a.statut === "actif" ? "ok" : a.statut === "suspendu" ? "wa" : "ko") + '" style="font-size:14px">' + ST[a.statut] + "</span>") + "</div>" +
@@ -420,6 +457,7 @@ function drawDash(tb, aff, com) {
     '<div class="am-card"><h3>Mes commissions</h3><div class="am-tw"><table><tr><th>Paiement</th><th>Établissement</th><th>Offre</th><th class="n">Montant payé</th><th class="n">Taux</th><th class="n">Commission</th><th>Statut</th></tr>' + comT + '</table></div><p class="am-mu" style="margin-top:10px">Une commission n\'est générée que lorsqu\'un abonnement est effectivement payé et confirmé. Un simple clic ou une inscription ne donne droit à aucune commission.</p></div></div>';
   document.getElementById("am-cp").onclick = function () { copier(L); };
   document.getElementById("am-sh").onclick = function () { if (navigator.share) navigator.share({ title: "WonGoPro", text: "Découvrez WonGoPro, la plateforme de gestion pour établissements scolaires.", url: L }).catch(function () { }); else copier(L); };
+  document.getElementById("am-mp").onclick = monMdp;
   document.getElementById("am-rf").onclick = openDash;
   document.getElementById("am-lo").onclick = async function () { try { await sb().auth.signOut(); } catch (e) { } closeAmb(); location.href = location.pathname; };
 }
