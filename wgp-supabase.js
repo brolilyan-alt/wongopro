@@ -36,31 +36,8 @@ function genPwd() {
 }
 async function fnErr(r) {
   if (!r.error) return null;
-  try {
-    var ctx = r.error.context;
-    if (ctx && typeof ctx.json === "function") {
-      var j = await ctx.json();
-      if (j && j.error) return j.error;
-    }
-  } catch (e) { }
-  var msg = r.error.message || "Erreur";
-  if (/Failed to send a request to the Edge Function/i.test(msg)) {
-    return "Edge Function injoignable. Vérifiez : 1) déploiement de « creer-ambassadeur », 2) secret FONDATEUR_USER_ID, 3) connexion réseau / pas d’ouverture en file://.";
-  }
-  return msg;
-}
-
-/** Appel de l'Edge Function avec jeton de session explicite. */
-async function invokeAmb(body) {
-  var c = sb();
-  if (!c) throw new Error("Connexion Supabase indisponible");
-  var headers = {};
-  try {
-    var sess = await c.auth.getSession();
-    var tok = sess && sess.data && sess.data.session && sess.data.session.access_token;
-    if (tok) headers.Authorization = "Bearer " + tok;
-  } catch (e) { }
-  return c.functions.invoke("creer-ambassadeur", { body: body, headers: headers });
+  try { var j = await r.error.context.json(); if (j && j.error) return j.error; } catch (e) { }
+  return r.error.message || "Erreur";
 }
 
 /* ---------- 1. Capture du lien d'affiliation + rattachement ---------- */
@@ -272,22 +249,12 @@ function vPrimes() {
 async function run(fn, okMsg) { try { await fn(); if (okMsg) T(okMsg); refresh(); } catch (e) { T("Échec : " + (e.message || e)); } }
 function nouveau() {
   var o = modal("Nouvel ambassadeur",
-    '<label>Prénom</label><input name="prenom"><label>Nom</label><input name="nom"><label>Adresse e-mail</label><input name="email" type="email"><label>Téléphone</label><input name="tel" type="tel">' +
+    '<label>Prénom</label><input name="prenom"><label>Nom</label><input name="nom"><label>Téléphone</label><input name="tel" type="tel">' +
     '<label>Identifiant de connexion</label><input name="ident" autocapitalize="off" placeholder="ex. jean.mba"><label>Mot de passe sécurisé (10 caractères min.)</label><div style="display:flex;gap:8px"><input name="pwd" value="' + E(genPwd()) + '"><button type="button" class="ax-btn g" data-gen>↻</button></div>' +
     '<label>Catégorie</label><select name="cat"><option value="classique">Ambassadeur Classique — 7 % de commission</option><option value="fondateur">Ambassadeur Fondateur — 20 % + prime annuelle 5 %</option></select>',
     "Créer le compte", async function (m) {
-      var r = await invokeAmb({
-        action: "creer",
-        prenom: val(m, "prenom"),
-        nom: val(m, "nom"),
-        email: val(m, "email"),
-        telephone: val(m, "tel"),
-        identifiant: val(m, "ident"),
-        password: val(m, "pwd"),
-        categorie: val(m, "cat")
-      });
+      var r = await sb().functions.invoke("creer-ambassadeur", { body: { action: "creer", prenom: val(m, "prenom"), nom: val(m, "nom"), telephone: val(m, "tel"), identifiant: val(m, "ident"), password: val(m, "pwd"), categorie: val(m, "cat") } });
       var er = await fnErr(r); if (er) throw new Error(er);
-      if (!r.data || !r.data.ambassadeur) throw new Error("Réponse invalide de la fonction serveur");
       var a = r.data.ambassadeur; refresh();
       setTimeout(function () {
         modal("Compte créé", '<p>Transmettez ces accès à l\'ambassadeur (le mot de passe ne sera plus consultable) :</p><div class="ax-cred">Espace : ' + E(baseUrl() + "#ambassadeur") + "<br>Identifiant : " + E(a.identifiant) + "<br>Mot de passe : " + E(val(m, "pwd")) + "<br>Lien d'affiliation : " + E(lien(a.code)) + "</div>", null);
@@ -303,7 +270,7 @@ function modifier(id) {
 }
 function mdp(id) {
   modal("Nouveau mot de passe", '<label>Mot de passe (10 caractères min.)</label><input name="pwd" value="' + E(genPwd()) + '"><p class="ax-note">Notez-le avant de valider : il ne sera plus consultable.</p>', "Appliquer", async function (m) {
-    var r = await invokeAmb({ action: "reinitialiser_mdp", ambassadeur_id: id, password: val(m, "pwd") });
+    var r = await sb().functions.invoke("creer-ambassadeur", { body: { action: "reinitialiser_mdp", ambassadeur_id: id, password: val(m, "pwd") } });
     var er = await fnErr(r); if (er) throw new Error(er); T("Mot de passe modifié");
   });
 }
