@@ -429,37 +429,78 @@ async function openDash() {
     drawDash(tb, res[0].data, res[1].data);
   } catch (e) { showLogin("Chargement impossible : " + (e.message || e)); }
 }
+var NX_CSS = `:host{display:block;min-height:100%}*{box-sizing:border-box;margin:0;padding:0}
+.nx{--ink:#050810;--line:rgba(255,255,255,.07);--line2:rgba(255,255,255,.12);--gold:#E8C36A;--gold2:#C99A3C;--champ:#F6E7C1;--muted:#7C86A2;min-height:100vh;background:radial-gradient(900px 520px at 90% -10%,rgba(232,195,106,.08),transparent 60%),radial-gradient(700px 400px at -5% 15%,rgba(125,211,252,.05),transparent 60%),var(--ink);color:#EEF1F8;font-family:'DM Sans',sans-serif;line-height:normal;-webkit-font-smoothing:antialiased}
+h1,h2,h3,.f,.value,.n{font-family:'Fraunces',serif;color:inherit}
+.top{position:sticky;top:0;z-index:60;display:flex;justify-content:space-between;align-items:center;padding:16px 48px;background:rgba(5,8,16,.72);backdrop-filter:blur(20px);border-bottom:1px solid var(--line)}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.mark{width:38px;height:38px;border-radius:11px;background:linear-gradient(150deg,var(--champ),var(--gold2));display:grid;place-items:center;color:#0A0E1A;font-weight:600;font-size:19px}
+h1{font-size:18px}.brand span{display:block;font-size:9.5px;letter-spacing:2.4px;color:var(--muted);font-weight:600}
+.ib{width:36px;height:36px;display:grid;place-items:center;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--muted);cursor:pointer}.ib:hover{color:var(--gold);border-color:rgba(232,195,106,.4)}.ib.danger:hover{color:#FDA4AF}
+.ib svg,.btn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.spin svg{animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+.wrap{max-width:1320px;margin:0 auto;padding:44px 48px 90px;display:flex;flex-direction:column;gap:30px}
+.hero{display:flex;flex-direction:column;align-items:center;text-align:center}.av{position:relative;width:132px;height:132px;margin-bottom:18px}.ring{position:absolute;inset:-6px;border-radius:50%;background:conic-gradient(from 180deg,var(--champ),var(--gold2),var(--champ));animation:sp 8s linear infinite}
+.ph{position:relative;width:100%;height:100%;border-radius:50%;overflow:hidden;border:4px solid var(--ink);background:linear-gradient(135deg,#1e293b,#0f172a);display:grid;place-items:center;font-size:42px;color:var(--champ)}.ph img{width:100%;height:100%;object-fit:cover}
+.dot{position:absolute;bottom:6px;right:6px;width:22px;height:22px;border-radius:50%;border:3px solid var(--ink)}
+h2{font-size:32px;font-weight:500}h2 em{font-style:italic;color:var(--champ)}.meta{justify-content:center;margin-top:8px;font-size:12.5px;color:var(--muted);gap:14px}.tier{padding:4px 11px;border-radius:99px;background:rgba(232,195,106,.1);border:1px solid rgba(232,195,106,.3);color:var(--gold);font-size:11px;font-weight:700}.code{font-family:'JetBrains Mono',monospace;color:var(--gold)}
+.wallet{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:20px;padding:20px 26px;border-radius:18px;background:linear-gradient(135deg,rgba(232,195,106,.06),rgba(255,255,255,.015));border:1px solid var(--line);border-left:3px solid var(--gold)}
+.tag{font-size:10px;font-weight:700;letter-spacing:1.6px;color:var(--gold);margin-bottom:6px}.url{font-family:'JetBrains Mono',monospace;font-size:14.5px;word-break:break-all}.mu{font-size:11.5px;color:var(--muted);margin-top:4px}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:11px 18px;border-radius:11px;font:600 12.5px 'DM Sans',sans-serif;cursor:pointer;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:#DDE3F0}.btn.g{border-color:transparent;background:linear-gradient(135deg,var(--champ),var(--gold2));color:#0A0E1A}
+.kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:22px;overflow:hidden}.kpi>div{padding:22px 24px;background:#0A0E19}.lab{font-size:11px;font-weight:600;color:var(--muted)}.lab i,.li i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:7px}.value{font-size:30px;margin-top:10px}.value small{font:600 12px 'DM Sans';color:var(--muted);margin-left:4px}
+.grid{display:grid;grid-template-columns:1.6fr 1fr;gap:22px}.panel{min-width:0;border-radius:22px;padding:26px 28px;background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.01));border:1px solid var(--line);box-shadow:0 30px 70px rgba(0,0,0,.55)}.head{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:18px}h3{font-size:19px;font-weight:500}
+.chart{width:100%;height:280px;display:block}.chart text{fill:var(--muted);font-size:10.5px;font-weight:600}
+.dw{display:flex;align-items:center;gap:22px}.donut{position:relative;width:132px;height:132px;flex-shrink:0}.donut svg{transform:rotate(-90deg)}.donut circle{fill:none;stroke-width:12}.ctr{position:absolute;inset:0;display:grid;place-content:center;text-align:center}.n{font-size:22px;color:var(--champ)}.li{display:flex;justify-content:space-between;font-size:12.5px;margin:12px 0}.dl{flex:1;width:100%}
+input{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:10px;padding:9px 13px;color:#EEF1F8;font-size:12.5px;outline:none;width:220px}
+.tw{overflow-x:auto}table{width:100%;border-collapse:collapse}th{text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:1.3px;color:var(--muted);padding:0 10px 14px;border-bottom:1px solid var(--line)}td{padding:16px 10px;font-size:13px;border-bottom:1px solid rgba(255,255,255,.045)}.empty{text-align:center;color:var(--muted);line-height:1.8;padding:42px 10px}
+@media(max-width:1080px){.kpi{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}}
+@media(max-width:760px){.top{padding:12px 20px}.wrap{padding:28px 20px 70px}h2{font-size:26px}.dw{flex-direction:column}input{width:100%}}
+@media(max-width:500px){.kpi{grid-template-columns:1fr}}`;
+
 function drawDash(tb, aff, com) {
-  var a = tb.ambassadeur, L = lien(a.code), fond = a.categorie === "fondateur", confSet = {};
-  com.forEach(function (x) { if (x.statut !== "annulee") confSet[x.etab_id] = 1; });
-  var mx = Math.max.apply(null, [1].concat(tb.serie.map(function (s) { return Number(s.montant); })));
-  var chart = tb.serie.length ? tb.serie.map(function (s) { return '<div class="am-bar"><span>' + Math.round(s.montant / 1000) + 'k</span><i style="height:' + Math.max(3, Math.round(Number(s.montant) / mx * 120)) + 'px"></i><span>' + ml(s.mois) + "</span></div>"; }).join("") : '<p class="am-mu">Aucune commission sur les 12 derniers mois.</p>';
-  var K = function (l, v, c) { return '<div class="am-k ' + (c || "") + '"><div class="l">' + l + '</div><div class="v">' + v + "</div></div>"; };
-  var affT = aff.map(function (x) { return "<tr><td>" + E(x.etab_nom || "Établissement") + "</td><td>" + fd(x.created_at) + "</td><td>" + (confSet[x.etab_id] ? '<span class="ax-b ok">Abonnement confirmé</span>' : '<span class="ax-b wa">En attente de souscription</span>') + "</td></tr>"; }).join("") || '<tr><td colspan="3" class="am-mu">Aucun établissement pour le moment. Partagez votre lien !</td></tr>';
-  var comT = com.map(function (x) {
-    var e = aff.filter(function (y) { return y.etab_id === x.etab_id; })[0];
-    return "<tr><td>" + fd(x.date_paiement) + "</td><td>" + E((e && e.etab_nom) || "Établissement") + "</td><td>" + E(x.formule || "") + '</td><td class="n">' + fm(x.montant_paye) + '</td><td class="n">' + x.taux + ' %</td><td class="n"><b>' + fm(x.montant_commission) + "</b></td><td>" + bCom(x.statut) + "</td></tr>";
-  }).join("") || '<tr><td colspan="7" class="am-mu">Aucune commission</td></tr>';
-  var prime = "";
-  if (fond) {
-    var P = tb.primes || [], cur = P[0];
-    prime = '<div class="am-card am-prime"><h3>★ Ma prime annuelle</h3><div class="am-mu">' + E(a.mention || "Ambassadeur Fondateur – Promotion fondatrice 2026") + " · taux individuel de " + tb.taux_prime + " % du bénéfice de référence</div>" +
-      (cur ? '<div class="am-pr"><div><small>Exercice concerné</small><b>' + cur.exercice + '</b></div><div><small>Taux individuel</small><b>' + cur.taux + ' %</b></div><div><small>Montant estimé</small><b>' + fm(cur.estime) + '</b></div><div><small>Montant validé</small><b>' + fm(cur.valide) + '</b></div><div><small>Montant payé</small><b>' + fm(cur.paye) + '</b></div><div><small>Statut</small>' + bPri(cur.statut) + "</div></div>" : '<p class="am-mu" style="margin-top:10px">Aucun exercice communiqué pour le moment (statut : en cours).</p>') +
-      '<p class="am-mu" style="margin-top:10px">Une estimation est indicative : la prime n\'est due qu\'une fois le bénéfice de référence validé, conformément à votre convention.</p>' +
-      (P.length > 1 ? '<div class="am-tw"><table><tr><th>Exercice</th><th class="n">Estimé</th><th class="n">Validé</th><th class="n">Payé</th><th>Statut</th></tr>' + P.slice(1).map(function (p) { return "<tr><td>" + p.exercice + '</td><td class="n">' + fm(p.estime) + '</td><td class="n">' + fm(p.valide) + '</td><td class="n">' + fm(p.paye) + "</td><td>" + bPri(p.statut) + "</td></tr>"; }).join("") + "</table></div>" : "") + "</div>";
+  var a = tb.ambassadeur, L = lien(a.code), parEtab = {};
+  com.forEach(function (x) { if (x.statut !== "annulee") parEtab[x.etab_id] = (parEtab[x.etab_id] || 0) + Number(x.montant_commission); });
+  var nom = function (id) { var e = aff.filter(function (y) { return y.etab_id === id; })[0]; return (e && e.etab_nom) || "Établissement"; };
+  var ic = function (d) { return '<svg viewBox="0 0 24 24"><path d="' + d + '"/></svg>'; };
+  var nb = function (v) { return Number(v || 0).toLocaleString("fr-FR"); };
+  var kpi = function (c, l, v) { return '<div><div class="lab"><i style="background:' + c + '"></i>' + l + '</div><div class="value">' + v + '</div></div>'; };
+  var pt = [], d = new Date(), mois = ["Jan","Fév","Mar","Avr","Mai","Jun","Jul","Aoû","Sep","Oct","Nov","Déc"];
+  for (var i = 11; i >= 0; i--) {
+    var m = new Date(d.getFullYear(), d.getMonth() - i, 1), k = m.getFullYear() + "-" + ("0" + (m.getMonth() + 1)).slice(-2);
+    var s = tb.serie.filter(function (z) { return z.mois === k; })[0];
+    pt.push({ v: s ? Number(s.montant) : 0, m: mois[m.getMonth()] });
   }
-  var ban = a.statut === "suspendu" ? '<div class="am-ban"><b>Compte suspendu.</b> ' + E(a.statut_motif || "") + " Vos droits financiers acquis restent consultables.</div>" : "";
-  root().innerHTML = '<div class="am-top"><div class="am-brand"><div class="am-mark">W</div><div><b>WonGo<span>Pro</span></b><small>ESPACE AMBASSADEUR</small></div></div><div class="am-who">' + avatar(a.photo, 36) + '<span>' + E(a.prenom + " " + a.nom) + '</span><button id="am-mp">Mot de passe</button><button id="am-rf">Actualiser</button><button id="am-lo">Déconnexion</button></div></div>' +
-    '<div class="am-wrap">' + ban + '<div class="am-hero"><h1>Bonjour, ' + E(a.prenom) + ' 👋</h1><p>' + E(CAT[a.categorie]) + " · commission de " + tb.taux + " % sur chaque abonnement effectivement payé</p>" + (fond ? '<span class="am-tag">Ambassadeur Fondateur – Promotion fondatrice 2026</span>' : "") +
-    '<div class="am-link"><small>MON LIEN PERSONNEL · ' + E(a.code) + '</small><div class="am-url">' + E(L) + '</div><div class="am-row"><button class="am-btn" id="am-cp">Copier le lien</button><button class="am-btn g" id="am-sh">Partager</button></div></div></div>' +
-    '<div class="am-kpis">' + K("Établissements affiliés", tb.affilies, "b") + K("Abonnements confirmés", tb.confirmes, "g") + K("En attente de souscription", tb.en_attente_souscription, "o") + K("Commissions générées", fm(tb.total)) + K("Commissions payées", fm(tb.paye), "g") + K("En attente de paiement", fm(tb.a_payer), "o") + K("Taux de commission", tb.taux + " %") + K("Statut du compte", '<span class="ax-b ' + (a.statut === "actif" ? "ok" : a.statut === "suspendu" ? "wa" : "ko") + '" style="font-size:14px">' + ST[a.statut] + "</span>") + "</div>" +
-    prime + '<div class="am-grid"><div class="am-card"><h3>Commissions des 12 derniers mois</h3><div class="am-ch">' + chart + '</div></div><div class="am-card"><h3>Mes établissements</h3><div class="am-tw"><table><tr><th>Établissement</th><th>Affilié le</th><th>Statut</th></tr>' + affT + "</table></div></div></div>" +
-    '<div class="am-card"><h3>Mes commissions</h3><div class="am-tw"><table><tr><th>Paiement</th><th>Établissement</th><th>Offre</th><th class="n">Montant payé</th><th class="n">Taux</th><th class="n">Commission</th><th>Statut</th></tr>' + comT + '</table></div><p class="am-mu" style="margin-top:10px">Une commission n\'est générée que lorsqu\'un abonnement est effectivement payé et confirmé. Un simple clic ou une inscription ne donne droit à aucune commission.</p></div></div>';
-  document.getElementById("am-cp").onclick = function () { copier(L); };
-  document.getElementById("am-sh").onclick = function () { if (navigator.share) navigator.share({ title: "WonGoPro", text: "Découvrez WonGoPro, la plateforme de gestion pour établissements scolaires.", url: L }).catch(function () { }); else copier(L); };
-  document.getElementById("am-mp").onclick = monMdp;
-  document.getElementById("am-rf").onclick = openDash;
-  document.getElementById("am-lo").onclick = async function () { try { await sb().auth.signOut(); } catch (e) { } closeAmb(); location.href = location.pathname; };
+  var mx = Math.max.apply(null, [100].concat(pt.map(function (p) { return p.v; })));
+  pt.forEach(function (p, i) { p.x = 46 + i * 696 / 11; p.y = 246 - p.v / mx * 216; });
+  var line = pt.map(function (p, i) { if (!i) return "M" + p.x + " " + p.y; var q = pt[i - 1], c = (q.x + p.x) / 2; return "C" + c + " " + q.y + " " + c + " " + p.y + " " + p.x + " " + p.y; }).join("");
+  var svg = [40, 100, 160, 220].map(function (y) { return '<line x1="0" x2="760" y1="' + y + '" y2="' + y + '" stroke="rgba(255,255,255,.06)" stroke-dasharray="3 5"/>'; }).join("") +
+    '<path d="' + line + 'L742 246L46 246Z" fill="rgba(232,195,106,.1)"/><path d="' + line + '" fill="none" stroke="#E8C36A" stroke-width="2.6"/>' +
+    pt.map(function (p) { return '<circle cx="' + p.x + '" cy="' + p.y + '" r="4.2" fill="#0A0F1E" stroke="#F6E7C1" stroke-width="2.2"><title>' + p.m + " : " + nb(p.v) + ' FCFA</title></circle><text x="' + p.x + '" y="270" text-anchor="middle">' + p.m + '</text>'; }).join("");
+  var ratio = tb.affilies ? Math.min(1, tb.confirmes / tb.affilies) : 0;
+  var li = function (c, l, v) { return '<div class="li"><span><i style="background:' + c + '"></i>' + l + '</span><b>' + v + '</b></div>'; };
+  var rows = aff.map(function (x) { return '<tr data-r><td>' + E(x.etab_nom || "Établissement") + '</td><td>' + fd(x.created_at) + '</td><td>' + (x.etab_id in parEtab ? "Confirmé" : "En attente") + '</td><td>' + fm(parEtab[x.etab_id] || 0) + '</td></tr>'; }).join("") ||
+    '<tr><td colspan="4" class="empty">✦<br>Aucun établissement pour le moment.<br><b>Partagez votre lien</b> pour commencer à percevoir vos commissions.</td></tr>';
+  var panel = function (t, sous, corps, extra) { return '<div class="panel"><div class="head"><div><h3>' + t + '</h3><div class="mu">' + sous + '</div></div>' + (extra || "") + '</div>' + corps + '</div>'; };
+  var table = function (th, tr) { return '<div class="tw"><table><thead><tr>' + th.map(function (t) { return '<th>' + t + '</th>'; }).join("") + '</tr></thead><tbody>' + tr + '</tbody></table></div>'; };
+  var suite = com.length ? panel("Mes commissions", "Détail des paiements", table(["Paiement", "Établissement", "Montant payé", "Commission", "Statut"], com.map(function (x) { return '<tr><td>' + fd(x.date_paiement) + '</td><td>' + E(nom(x.etab_id)) + '</td><td>' + fm(x.montant_paye) + '</td><td>' + fm(x.montant_commission) + '</td><td>' + bCom(x.statut) + '</td></tr>'; }).join(""))) : "";
+  if (a.categorie === "fondateur") suite += panel("★ Ma prime annuelle", "Taux de " + tb.taux_prime + " % du bénéfice de référence. Une estimation reste indicative.", table(["Exercice", "Estimé", "Validé", "Payé", "Statut"], (tb.primes || []).map(function (p) { return '<tr><td>' + p.exercice + '</td><td>' + fm(p.estime) + '</td><td>' + fm(p.valide) + '</td><td>' + fm(p.paye) + '</td><td>' + bPri(p.statut) + '</td></tr>'; }).join("") || '<tr><td colspan="5" class="empty">Aucun exercice communiqué pour le moment.</td></tr>'));
+  var photo = /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(a.photo || "") ? '<img src="' + a.photo + '" alt="Ma photo">' : E((String(a.prenom).charAt(0) + String(a.nom).charAt(0)).toUpperCase());
+  if (!document.getElementById("nx-font")) { var f = document.createElement("link"); f.id = "nx-font"; f.rel = "stylesheet"; f.href = "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=JetBrains+Mono:wght@500&display=swap"; document.head.appendChild(f); }
+  var host = document.createElement("div"); root().innerHTML = ""; root().appendChild(host);
+  var S = host.attachShadow({ mode: "open" }), $ = function (id) { return S.getElementById(id); };
+  S.innerHTML = '<style>' + NX_CSS + '</style><div class="nx"><header class="top"><div class="row brand"><div class="mark f">W</div><div><h1>WonGoPro</h1><span>ESPACE AMBASSADEUR</span></div></div><div class="row">' +
+    '<button class="ib" id="mp" title="Mot de passe">' + ic("M5 11h14v11H5zM7 11V7a5 5 0 0 1 10 0v4") + '</button><button class="ib" id="rf" title="Actualiser">' + ic("M23 4v6h-6M20.49 15a9 9 0 1 1-2.12-9.36L23 10") + '</button><button class="ib danger" id="lo" title="Déconnexion">' + ic("M9 21H5V3h4M16 17l5-5-5-5M21 12H9") + '</button></div></header><main class="wrap">' +
+    (a.statut === "suspendu" ? '<div class="wallet"><div><b>Compte suspendu.</b> ' + E(a.statut_motif || "") + ' Vos droits acquis restent consultables.</div></div>' : "") +
+    '<section class="hero"><div class="av"><div class="ring"></div><div class="ph f">' + photo + '</div><div class="dot" style="background:' + (a.statut === "actif" ? "#5EEAD4" : "#FBBF24") + '" title="Compte ' + E(ST[a.statut]) + '"></div></div><h2>' + E(a.nom) + ' <em>' + E(a.prenom) + '</em></h2><div class="row meta"><span class="tier">★ ' + E(CAT[a.categorie]) + '</span><span class="code">' + E(a.code) + '</span><span>Commission ' + tb.taux + ' %</span></div></section>' +
+    '<section class="wallet"><div><div class="tag">MON LIEN PERSONNEL</div><div class="url">' + E(L) + '</div><div class="mu">Partagez ce lien pour parrainer de nouveaux établissements</div></div><div class="row"><button class="btn g" id="cp">Copier le lien</button><button class="btn" id="sh">Partager</button></div></section>' +
+    '<section class="kpi">' + kpi("#7DD3FC", "Établissements affiliés", tb.affilies) + kpi("#5EEAD4", "Abonnements confirmés", tb.confirmes) + kpi("#E8C36A", "Commissions générées", nb(tb.total) + '<small>FCFA</small>') + kpi("#FBBF24", "En attente de paiement", nb(tb.a_payer) + '<small>FCFA</small>') + '</section>' +
+    '<section class="grid">' + panel("Évolution des commissions", "Performance mensuelle sur les 12 derniers mois", '<svg class="chart" viewBox="0 0 760 280" preserveAspectRatio="none">' + svg + '</svg>') +
+    panel("Répartition du réseau", "Statut des établissements affiliés", '<div class="dw"><div class="donut"><svg width="132" height="132"><circle cx="66" cy="66" r="52" stroke="rgba(255,255,255,.06)"/><circle cx="66" cy="66" r="52" stroke="#5EEAD4" stroke-dasharray="' + (326.7 * ratio) + ' 326.7"/></svg><div class="ctr"><div class="n">' + tb.affilies + '</div><div class="mu">TOTAL</div></div></div><div class="dl">' + li("#5EEAD4", "Confirmés", tb.confirmes) + li("#FBBF24", "En attente", tb.en_attente_souscription) + li("#7DD3FC", "Affiliés", tb.affilies) + '</div></div>') + '</section>' +
+    panel("Mes établissements", "Liste des établissements parrainés via votre lien", table(["Établissement", "Affilié le", "Statut", "Commission"], rows), '<input id="q" placeholder="🔍 Rechercher un établissement...">') + suite + '</main></div>';
+  $("cp").onclick = function () { copier(L); };
+  $("sh").onclick = function () { if (navigator.share) navigator.share({ title: "WonGoPro", text: "Rejoignez WonGoPro via mon lien personnel :", url: L }).catch(function () { }); else copier(L); };
+  $("q").oninput = function () { var v = this.value.toLowerCase(); S.querySelectorAll("[data-r]").forEach(function (r) { r.style.display = r.cells[0].textContent.toLowerCase().indexOf(v) < 0 ? "none" : ""; }); };
+  $("mp").onclick = monMdp;
+  $("rf").onclick = async function () { this.classList.add("spin"); await openDash(); };
+  $("lo").onclick = async function () { try { await sb().auth.signOut(); } catch (e) { } closeAmb(); location.href = location.pathname; };
 }
 async function boot(n) {
   n = n || 0; if (!sb()) { if (n < 40) { setTimeout(function () { boot(n + 1); }, 250); } else { root().innerHTML = '<div class="am-login"><div class="am-lb">Connexion indisponible.</div></div>'; } return; }
