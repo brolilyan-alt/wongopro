@@ -37,6 +37,7 @@ function genPwd() {
 async function fnErr(r) {
   if (!r.error) return null;
   try { var j = await r.error.context.json(); if (j && j.error) return j.error; } catch (e) { }
+  if (r.error.name === "FunctionsFetchError") return "Serveur injoignable : vérifiez que la fonction creer-ambassadeur est déployée sur Supabase et votre connexion Internet.";
   return r.error.message || "Erreur";
 }
 
@@ -101,7 +102,7 @@ function css() {
   s.textContent =
 ".ax-ov{position:fixed;inset:0;background:rgba(8,22,51,.6);z-index:200000;display:flex;align-items:center;justify-content:center;padding:14px;font-family:system-ui,Segoe UI,Roboto,sans-serif}" +
 ".ax-md{background:#fff;color:#0d2250;border-radius:16px;max-width:520px;width:100%;max-height:92vh;overflow:auto;padding:22px;box-shadow:0 24px 60px rgba(0,0,0,.35)}" +
-".ax-md h3{margin:0 0 12px;font-size:19px}.ax-md label{display:block;font-size:12px;font-weight:700;color:#55627f;margin:10px 0 4px}" +
+".ax-md h3{margin:0 0 12px;font-size:19px;color:#0d2250!important}.ax-md label{display:block;font-size:12px;font-weight:700;color:#55627f;margin:10px 0 4px}" +
 ".ax-md input,.ax-md select,.ax-md textarea{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #cfd8ea;border-radius:10px;font:inherit;color:#0d2250;background:#fff}" +
 ".ax-ma{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}.ax-er{color:#b42318;font-size:13px;margin-top:8px;min-height:16px}" +
 ".ax-btn{border:0;border-radius:10px;padding:10px 16px;font-weight:700;cursor:pointer;background:linear-gradient(135deg,#d4af37,#f0cf6a);color:#0d2250}" +
@@ -130,6 +131,23 @@ function modal(title, body, okLabel, onOk) {
 }
 function val(o, n) { var e = o.querySelector('[name="' + n + '"]'); return e ? String(e.value).trim() : ""; }
 function opts(arr, sel) { return arr.map(function (x) { return "<option" + (x === sel ? " selected" : "") + ">" + E(x) + "</option>"; }).join(""); }
+
+/* Recadre la photo au carré et la réduit (400 px, JPEG) avant l'envoi */
+function reduire(file) {
+  return new Promise(function (res, rej) {
+    var u = URL.createObjectURL(file), i = new Image();
+    i.onload = function () {
+      var c = document.createElement("canvas"), s = Math.min(i.width, i.height), x = c.getContext("2d");
+      c.width = c.height = Math.min(400, s);
+      x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
+      x.drawImage(i, (i.width - s) / 2, (i.height - s) / 2, s, s, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(u); res(c.toDataURL("image/jpeg", 0.82));
+    };
+    i.onerror = function () { URL.revokeObjectURL(u); rej(new Error("image")); };
+    i.src = u;
+  });
+}
+function avatar(p, t) { return /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(p || "") ? '<img src="' + p + '" alt="" style="width:' + t + 'px;height:' + t + 'px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:8px">' : ""; }
 
 /* ---------- 4. ADMINISTRATION · onglet « Ambassadeurs » ---------- */
 var AX = { v: "list", id: null, d: null, loading: false, err: "", ck: {}, ex: new Date().getFullYear(), pb: "", pdef: false, pn: "" };
@@ -178,7 +196,7 @@ function vList() {
   var nPri = d.pri.filter(function (p) { return p.statut === "attente_validation"; }).length;
   var rows = d.amb.map(function (a) {
     var s = stats(a);
-    return '<tr style="cursor:pointer" onclick="WGP_AMB.go(\'fiche\',\'' + a.id + '\')"><td><b>' + nomA(a) + '</b><div class="mu" style="font-size:11px">' + E(a.identifiant) + '</div></td><td><b>' + E(a.code) + "</b></td><td>" + bCat(a.categorie) + "</td><td>" + bSt(a.statut) + '</td><td class="n">' + s.aff + '</td><td class="n">' + s.conf + '</td><td class="n">' + fm(s.tot) + '</td><td class="n">' + fm(s.apayer) + '</td><td><button class="btn g">Fiche</button></td></tr>';
+    return '<tr style="cursor:pointer" onclick="WGP_AMB.go(\'fiche\',\'' + a.id + '\')"><td>' + avatar(a.photo, 32) + '<b>' + nomA(a) + '</b><div class="mu" style="font-size:11px">' + E(a.identifiant) + '</div></td><td><b>' + E(a.code) + "</b></td><td>" + bCat(a.categorie) + "</td><td>" + bSt(a.statut) + '</td><td class="n">' + s.aff + '</td><td class="n">' + s.conf + '</td><td class="n">' + fm(s.tot) + '</td><td class="n">' + fm(s.apayer) + '</td><td><button class="btn g">Fiche</button></td></tr>';
   }).join("") || '<tr><td colspan="9" class="mu">Aucun ambassadeur pour le moment.</td></tr>';
   return '<div class="pl-kpis">' + kpi(d.amb.filter(function (a) { return a.statut === "actif"; }).length, "Ambassadeurs actifs") + kpi(d.aff.length, "Établissements affiliés") +
     kpi(att.length + " · " + fm(sum(att, function (x) { return x.montant_commission; })), "Commissions à valider") + kpi(fm(sum(val_, function (x) { return x.montant_commission; })), "Validées, à payer") + kpi(nPri, "Primes à valider") + "</div>" +
@@ -212,7 +230,7 @@ function vFiche(a) {
     }).join("") || '<tr><td colspan="6" class="mu">Aucune prime calculée. Rendez-vous dans « Gestion des primes annuelles ».</td></tr>') + "</table></div></div>";
 
   return '<div class="card"><div class="pl-row"><button class="btn g" onclick="WGP_AMB.go(\'list\')">← Retour</button><button class="btn g" onclick="WGP_AMB.modifier(\'' + a.id + '\')">Modifier les informations</button><button class="btn g" onclick="WGP_AMB.mdp(\'' + a.id + '\')">Nouveau mot de passe</button></div></div>' +
-    '<div class="card"><h3>' + nomA(a) + " " + bCat(a.categorie) + " " + bSt(a.statut) + '</h3><p class="mu">' + E(a.mention || CAT[a.categorie]) + "<br>Identifiant de connexion : <b>" + E(a.identifiant) + "</b> · Code d'affiliation : <b>" + E(a.code) + "</b><br>E-mail : " + E(a.email || "–") + " · Téléphone : " + E(a.telephone || "–") + " · Créé le " + fd(a.created_at) +
+    '<div class="card"><h3>' + avatar(a.photo, 64) + nomA(a) + " " + bCat(a.categorie) + " " + bSt(a.statut) + '</h3><p class="mu">' + E(a.mention || CAT[a.categorie]) + "<br>Identifiant de connexion : <b>" + E(a.identifiant) + "</b> · Code d'affiliation : <b>" + E(a.code) + "</b><br>Téléphone : " + E(a.telephone || "–") + " · Créé le " + fd(a.created_at) +
     (a.statut !== "actif" ? '<br><b>Depuis le ' + fd(a.statut_date) + " — motif : " + E(a.statut_motif || "") + "</b>" : "") + "</p></div>" +
     '<div class="pl-kpis">' + kpi(s.aff, "Établissements affiliés") + kpi(s.conf, "Abonnements confirmés") + kpi(fm(s.tot), "Commissions générées") + kpi(fm(s.paye), "Déjà payées") + kpi(fm(s.apayer), "En attente de paiement") + "</div>" +
     '<div class="card"><h3>Lien personnel</h3><p class="ax-lk">' + E(L) + '</p><button class="btn g" onclick="WGP_AMB.copy(\'' + E(L) + '\')">Copier le lien</button></div>' +
@@ -248,24 +266,34 @@ function vPrimes() {
 /* ---- actions administrateur ---- */
 async function run(fn, okMsg) { try { await fn(); if (okMsg) T(okMsg); refresh(); } catch (e) { T("Échec : " + (e.message || e)); } }
 function nouveau() {
+  var photo = null, lecture = null;
   var o = modal("Nouvel ambassadeur",
-    '<label>Prénom</label><input name="prenom"><label>Nom</label><input name="nom"><label>Adresse e-mail</label><input name="email" type="email"><label>Téléphone</label><input name="tel" type="tel">' +
+    '<label>Prénom</label><input name="prenom"><label>Nom</label><input name="nom"><label>Numéro de téléphone</label><input name="tel" type="tel" placeholder="ex. 077 00 00 00"><label>Photo</label><input name="photo" type="file" accept="image/*"><img data-apercu alt="Aperçu de la photo" style="display:none;width:88px;height:88px;border-radius:50%;object-fit:cover;margin-top:8px">' +
     '<label>Identifiant de connexion</label><input name="ident" autocapitalize="off" placeholder="ex. jean.mba"><label>Mot de passe sécurisé (10 caractères min.)</label><div style="display:flex;gap:8px"><input name="pwd" value="' + E(genPwd()) + '"><button type="button" class="ax-btn g" data-gen>↻</button></div>' +
     '<label>Catégorie</label><select name="cat"><option value="classique">Ambassadeur Classique — 7 % de commission</option><option value="fondateur">Ambassadeur Fondateur — 20 % + prime annuelle 5 %</option></select>',
     "Créer le compte", async function (m) {
-      var r = await sb().functions.invoke("creer-ambassadeur", { body: { action: "creer", prenom: val(m, "prenom"), nom: val(m, "nom"), email: val(m, "email"), telephone: val(m, "tel"), identifiant: val(m, "ident"), password: val(m, "pwd"), categorie: val(m, "cat") } });
+      if (lecture) await lecture;
+      if (!val(m, "tel")) throw new Error("Le numéro de téléphone est obligatoire");
+      var r = await sb().functions.invoke("creer-ambassadeur", { body: { action: "creer", prenom: val(m, "prenom"), nom: val(m, "nom"), photo: photo, telephone: val(m, "tel"), identifiant: val(m, "ident"), password: val(m, "pwd"), categorie: val(m, "cat") } });
       var er = await fnErr(r); if (er) throw new Error(er);
       var a = r.data.ambassadeur; refresh();
+      if (r.data.avertissement) T(r.data.avertissement);
       setTimeout(function () {
         modal("Compte créé", '<p>Transmettez ces accès à l\'ambassadeur (le mot de passe ne sera plus consultable) :</p><div class="ax-cred">Espace : ' + E(baseUrl() + "#ambassadeur") + "<br>Identifiant : " + E(a.identifiant) + "<br>Mot de passe : " + E(val(m, "pwd")) + "<br>Lien d'affiliation : " + E(lien(a.code)) + "</div>", null);
       }, 50);
     });
+  o.querySelector('[name="photo"]').onchange = function () {
+    var f = this.files[0], img = o.querySelector("[data-apercu]"), er = o.querySelector(".ax-er");
+    photo = null; img.style.display = "none"; er.textContent = "";
+    lecture = f ? reduire(f).then(function (d) { photo = d; img.src = d; img.style.display = "block"; })
+      .catch(function () { er.textContent = "Image illisible : choisissez une photo JPG ou PNG"; }) : null;
+  };
   o.querySelector("[data-gen]").onclick = function () { o.querySelector('[name="pwd"]').value = genPwd(); };
 }
 function modifier(id) {
   var a = A(id);
-  modal("Modifier les informations", '<label>Prénom</label><input name="prenom" value="' + E(a.prenom) + '"><label>Nom</label><input name="nom" value="' + E(a.nom) + '"><label>E-mail</label><input name="email" value="' + E(a.email || "") + '"><label>Téléphone</label><input name="tel" value="' + E(a.telephone || "") + '"><p class="ax-note">L\'identifiant, le code d\'affiliation et la catégorie ne sont pas modifiables.</p>', "Enregistrer", async function (m) {
-    must(await sb().rpc("amb_modifier", { p_id: id, p_nom: val(m, "nom"), p_prenom: val(m, "prenom"), p_email: val(m, "email"), p_tel: val(m, "tel") })); refresh();
+  modal("Modifier les informations", '<label>Prénom</label><input name="prenom" value="' + E(a.prenom) + '"><label>Nom</label><input name="nom" value="' + E(a.nom) + '"><label>Téléphone</label><input name="tel" value="' + E(a.telephone || "") + '"><p class="ax-note">L\'identifiant, le code d\'affiliation et la catégorie ne sont pas modifiables.</p>', "Enregistrer", async function (m) {
+    must(await sb().rpc("amb_modifier", { p_id: id, p_nom: val(m, "nom"), p_prenom: val(m, "prenom"), p_email: a.email || null, p_tel: val(m, "tel") })); refresh();
   });
 }
 function mdp(id) {
@@ -359,6 +387,8 @@ async function openDash() {
   try {
     var c = sb(), tb = must(await c.rpc("amb_tableau_bord")), res = await Promise.all([c.from("ambassadeur_affiliations").select("*").order("created_at", { ascending: false }), c.from("ambassadeur_commissions").select("*").order("date_paiement", { ascending: false })]);
     res.forEach(function (r) { if (r.error) throw r.error; });
+    var ph = await c.from("ambassadeurs").select("photo").eq("id", tb.ambassadeur.id).maybeSingle();
+    tb.ambassadeur.photo = ph.data && ph.data.photo;
     drawDash(tb, res[0].data, res[1].data);
   } catch (e) { showLogin("Chargement impossible : " + (e.message || e)); }
 }
@@ -382,7 +412,7 @@ function drawDash(tb, aff, com) {
       (P.length > 1 ? '<div class="am-tw"><table><tr><th>Exercice</th><th class="n">Estimé</th><th class="n">Validé</th><th class="n">Payé</th><th>Statut</th></tr>' + P.slice(1).map(function (p) { return "<tr><td>" + p.exercice + '</td><td class="n">' + fm(p.estime) + '</td><td class="n">' + fm(p.valide) + '</td><td class="n">' + fm(p.paye) + "</td><td>" + bPri(p.statut) + "</td></tr>"; }).join("") + "</table></div>" : "") + "</div>";
   }
   var ban = a.statut === "suspendu" ? '<div class="am-ban"><b>Compte suspendu.</b> ' + E(a.statut_motif || "") + " Vos droits financiers acquis restent consultables.</div>" : "";
-  root().innerHTML = '<div class="am-top"><div class="am-brand"><div class="am-mark">W</div><div><b>WonGo<span>Pro</span></b><small>ESPACE AMBASSADEUR</small></div></div><div class="am-who"><span>' + E(a.prenom + " " + a.nom) + '</span><button id="am-rf">Actualiser</button><button id="am-lo">Déconnexion</button></div></div>' +
+  root().innerHTML = '<div class="am-top"><div class="am-brand"><div class="am-mark">W</div><div><b>WonGo<span>Pro</span></b><small>ESPACE AMBASSADEUR</small></div></div><div class="am-who">' + avatar(a.photo, 36) + '<span>' + E(a.prenom + " " + a.nom) + '</span><button id="am-rf">Actualiser</button><button id="am-lo">Déconnexion</button></div></div>' +
     '<div class="am-wrap">' + ban + '<div class="am-hero"><h1>Bonjour, ' + E(a.prenom) + ' 👋</h1><p>' + E(CAT[a.categorie]) + " · commission de " + tb.taux + " % sur chaque abonnement effectivement payé</p>" + (fond ? '<span class="am-tag">Ambassadeur Fondateur – Promotion fondatrice 2026</span>' : "") +
     '<div class="am-link"><small>MON LIEN PERSONNEL · ' + E(a.code) + '</small><div class="am-url">' + E(L) + '</div><div class="am-row"><button class="am-btn" id="am-cp">Copier le lien</button><button class="am-btn g" id="am-sh">Partager</button></div></div></div>' +
     '<div class="am-kpis">' + K("Établissements affiliés", tb.affilies, "b") + K("Abonnements confirmés", tb.confirmes, "g") + K("En attente de souscription", tb.en_attente_souscription, "o") + K("Commissions générées", fm(tb.total)) + K("Commissions payées", fm(tb.paye), "g") + K("En attente de paiement", fm(tb.a_payer), "o") + K("Taux de commission", tb.taux + " %") + K("Statut du compte", '<span class="ax-b ' + (a.statut === "actif" ? "ok" : a.statut === "suspendu" ? "wa" : "ko") + '" style="font-size:14px">' + ST[a.statut] + "</span>") + "</div>" +
