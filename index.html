@@ -33,6 +33,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="wgp-supabase.js?v=egress2"></script>
 <script src="wgp-messagerie.js?v=3" defer></script>
+<script src="wgp-ambassadeurs.js?v=1" defer></script>
 <script>
 /* Version de l'application : modifiée par tools/bump_version.py */
 window.WGP_VERSION="1.0.0";
@@ -4783,8 +4784,8 @@ function platData(){loadRegistry();return REGISTRY.etabs.map(e=>{let d=null;try{
  return{id:e.id,nom:e.nom||E.nom||e.id,province:e.province||E.province||"",ville:e.ville||E.ville||"",actif:e.actif!==false,demo:!!e.demo,createdAt:e.createdAt||"",logo:E.logo||e.logo||"",
   eleves:A.length,classes:new Set(A.map(s=>s.classe)).size,users:d&&Array.isArray(d.USERS)?d.USERS.length:0}})}
 function platDraw(){if(PSX.tab!=="site")WS=null;const D=platData(),a=REGISTRY.admin||{nom:"Administrateur"},
- T=[["dash","⌂","Vue d’ensemble"],["etabs","▦","Établissements"],["dir","☎","Directions"],["roles","◈","Rôles et modules"],["fin","₣","Abonnements & finances"],["stock","▤","Stockage"],["geo","⌖","Provinces et villes"],["site","▣","Contenu du site"],["param","⚙","Paramètres"]],
- names={dash:"Vue d’ensemble",etabs:"Établissements par abonnement",dir:"Directions des établissements",roles:"Rôles et modules",fin:"Abonnements & finances",stock:"Stockage",geo:"Provinces et villes",site:"Contenu du site",param:"Paramètres"};
+ T=[["dash","⌂","Vue d’ensemble"],["etabs","▦","Établissements"],["dir","☎","Directions"],["amb","★","Ambassadeurs"],["roles","◈","Rôles et modules"],["fin","₣","Abonnements & finances"],["stock","▤","Stockage"],["geo","⌖","Provinces et villes"],["site","▣","Contenu du site"],["param","⚙","Paramètres"]],
+ names={dash:"Vue d’ensemble",etabs:"Établissements par abonnement",dir:"Directions des établissements",amb:"Ambassadeurs",roles:"Rôles et modules",fin:"Abonnements & finances",stock:"Stockage",geo:"Provinces et villes",site:"Contenu du site",param:"Paramètres"};
  const today=new Date().toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
  $("plat").innerHTML=`<div class="pl-layout"><aside class="pl-side"><div class="pl-brand"><div class="pl-mark">W</div><div>WonGo<span>Pro</span><div style="font-size:10px;color:#9aacca;font-weight:500;margin-top:2px;letter-spacing:1.1px">ADMINISTRATION</div></div></div><div><div class="pl-nav-label">Pilotage plateforme</div><div class="pl-tabs">${T.map(([k,ic,n])=>`<button class="${PSX.tab===k?"on":""}" onclick="PSX.tab='${k}';PSX.ed=null;platDraw()"><span class="pl-ni">${ic}</span>${n}</button>`).join("")}</div></div><div class="pl-sidefoot"><div class="pl-user"><div class="pl-avatar">${String(a.nom||"A").trim().charAt(0).toUpperCase()}</div><div><div class="pl-who">${a.nom}</div><div class="pl-role">Super administrateur</div></div></div><button onclick="platLogout()">↪ &nbsp; Se déconnecter</button></div></aside><section class="pl-work"><header class="pl-top"><div><div class="pl-pagehead">${names[PSX.tab]||"Administration"}</div><div class="pl-subhead">Centre de contrôle de la plateforme WonGoPro</div></div><div class="pl-actions"><button onclick="platExport()">↓ &nbsp; Sauvegarder</button><button class="pl-primary" onclick="PSX.tab='etabs';PSX.ed=null;platDraw()">+ &nbsp; Gérer les établissements</button></div></header><main class="pl-main">${PSX.tab==="dash"?`<div class="pl-welcome"><div><h1>Bonjour, ${String(a.nom||"Administrateur").split(" ")[0]} 👋</h1><p>Voici l’état actuel de votre plateforme et les dernières activités enregistrées.</p></div><div class="pl-date">◷ &nbsp; ${today}</div></div>`:""}${PVX[PSX.tab](D)}</main></section></div>`;
  if(PSX.ed&&PSX.tab==="etabs"){const x=D.find(y=>y.id===PSX.ed);platProv(x&&x.ville)}}
@@ -5324,6 +5325,7 @@ async function doCreateEtab(){
   err.textContent="";
   try{loadRegistry()}catch(e){}
   currentEtabId=r.id;
+  try{window.WGP_AMB&&WGP_AMB.attach(nom)}catch(e){}
   resetBusinessData();
   ETAB.nom=nom;ETAB.province=province;ETAB.ville=ville||"";ETAB.chef=resp||"Le Proviseur";
   USERS.length=0;USERS.push({id:tel,role:"direction",nom:resp||"Direction"});
@@ -6471,7 +6473,7 @@ window.finPaySave=()=>{loadRegistry();const f=F(),id=PSX.fa,e=findEtab(id);if(!e
  f.rec.unshift({id:uid(),date:dt,etab:id,montant:mt,mode:md,ref:clean($("fi_rf").value),note:"Abonnement "+((WGP_FORMULES[formule]||{}).nom||formule)+" · "+per+" · "+du+" mois"});
  f.abo[id]={periode:per,montant:mt||ab.montant||0,fin,formule};
  if(typeof currentEtabId!=="undefined" && currentEtabId===id){ try{ rolesApply(); }catch(x){} }
- const was=e.actif!==false;e.actif=true;saveRegistry();toast(was?"Paiement enregistré · valable jusqu'au "+pxD(fin):"Espace réactivé · valable jusqu'au "+pxD(fin));PSX.fa=null;platDraw()};
+ const was=e.actif!==false;e.actif=true;saveRegistry();try{window.WGP_AMB&&WGP_AMB.onPaiement(f.rec[0],formule)}catch(x){}toast(was?"Paiement enregistré · valable jusqu'au "+pxD(fin):"Espace réactivé · valable jusqu'au "+pxD(fin));PSX.fa=null;platDraw()};
 window.finSuspExp=()=>{loadRegistry();const f=F(),t=today();let n=0;REGISTRY.etabs.forEach(e=>{const a=f.abo[e.id];if(e.actif!==false&&!e.demo&&a&&a.fin&&a.fin<t){e.actif=false;n++}});
  saveRegistry();toast(n+" espace(s) suspendu(s)");platDraw()};
 
@@ -6484,7 +6486,7 @@ function finRec(D,f){const L=f.rec.slice().sort((a,b)=>b.date.localeCompare(a.da
  <div class="card"><h3>Recettes enregistrées (${f.rec.length}) · total ${fm(tot)}</h3><div class="tw"><table><tr><th>Date</th><th>Établissement</th><th>Libellé</th><th>Mode</th><th class="n">Montant</th><th></th></tr>${L.map(r=>`<tr><td>${pxD(r.date)}</td><td>${(D.find(x=>x.id===r.etab)||{}).nom||"–"}</td><td>${r.note||""}${r.ref?` <span class="mu">· ${r.ref}</span>`:""}</td><td>${r.mode||""}</td><td class="n">${fm(r.montant)}</td><td><button class="btn g" onclick="finRecDel('${r.id}')">Supprimer</button></td></tr>`).join("")||`<tr><td colspan="6" class="mu">Aucune recette</td></tr>`}</table></div></div>`}
 window.finRecAdd=()=>{loadRegistry();const f=F(),m=num("fr_m"),d=$("fr_d").value;if(!(m>0)||!d){toast("Indiquez la date et un montant");return}
  f.rec.unshift({id:uid(),date:d,etab:$("fr_e").value,montant:m,mode:$("fr_md").value,ref:"",note:clean($("fr_n").value)||"Recette"});saveRegistry();toast("Recette enregistrée");platDraw()};
-window.finRecDel=id=>{if(!confirm("Supprimer cette recette ? La date de fin de l'abonnement ne sera pas modifiée."))return;loadRegistry();const f=F();f.rec=f.rec.filter(r=>r.id!==id);saveRegistry();platDraw()};
+window.finRecDel=id=>{if(!confirm("Supprimer cette recette ? La date de fin de l'abonnement ne sera pas modifiée."))return;try{window.WGP_AMB&&WGP_AMB.onRecDel(id)}catch(x){}loadRegistry();const f=F();f.rec=f.rec.filter(r=>r.id!==id);saveRegistry();platDraw()};
 
 /* ---------- Coûts ---------- */
 const TPL=[{n:"Supabase Pro (base de données)",c:CATS[0],f:"mensuel",v:"USD",m:25},{n:"Nom de domaine",c:CATS[1],f:"annuel",v:"EUR",m:""},{n:"Hébergement du site",c:CATS[0],f:"annuel",v:"EUR",m:""}];

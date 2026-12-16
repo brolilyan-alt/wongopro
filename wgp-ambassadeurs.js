@@ -1,0 +1,411 @@
+/* =====================================================================
+   WonGoPro · MODULE AMBASSADEURS  (chargé par index.html, après wgp-supabase.js)
+   - Capture du lien d'affiliation (?ref=AMB001) et rattachement définitif
+   - Onglet « Ambassadeurs » de l'Administration Générale (Fondateur & CEO)
+   - Espace personnel de l'ambassadeur  →  <site>/#ambassadeur
+   Tous les calculs financiers sont faits côté serveur (fonctions SQL amb_*).
+   ===================================================================== */
+(function () {
+"use strict";
+var LS = "wgp_amb_ref", REF_DAYS = 60, FALLBACK_BASE = "https://wongopro.pages.dev/";
+
+/* ---------- utilitaires ---------- */
+function sb() { return window.WGPSupabase && window.WGPSupabase.sb; }
+function E(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+function fm(n) { return new Intl.NumberFormat("fr-FR").format(Math.round(Number(n) || 0)).replace(/[\u202f\u00a0]/g, " ") + " FCFA"; }
+function fd(d) { return d ? String(d).slice(0, 10).split("-").reverse().join("/") : "–"; }
+function T(m) { try { window.toast(m); } catch (e) { alert(m); } }
+function must(r) { if (r.error) throw new Error(r.error.message || String(r.error)); return r.data; }
+var MOIS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+function ml(m) { var p = String(m).split("-"); return MOIS[(+p[1] || 1) - 1] + " " + String(p[0]).slice(2); }
+var CAT = { fondateur: "Ambassadeur Fondateur", classique: "Ambassadeur Classique" };
+var ST = { actif: "ACTIF", suspendu: "SUSPENDU", desactive: "DÉSACTIVÉ" };
+var CS = { en_attente: "En attente", validee: "Validée", payee: "Payée", annulee: "Annulée" };
+var PS = { en_cours: "En cours", attente_validation: "En attente de validation", validee: "Validée", payee: "Payée" };
+var MODES = ["Virement", "Airtel Money", "Moov Money", "Espèces", "Chèque"];
+function baseUrl() { return location.protocol === "file:" ? FALLBACK_BASE : location.origin + location.pathname.replace(/index\.html$/, ""); }
+function lien(code) { return baseUrl() + "?ref=" + encodeURIComponent(code); }
+function copier(txt) {
+  function ok() { T("Copié dans le presse-papiers"); }
+  if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(txt).then(ok, fb); } else fb();
+  function fb() { var t = document.createElement("textarea"); t.value = txt; document.body.appendChild(t); t.select(); try { document.execCommand("copy"); ok(); } catch (e) { } t.remove(); }
+}
+function genPwd() {
+  var a = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%", u = new Uint32Array(14), s = "";
+  crypto.getRandomValues(u); for (var i = 0; i < u.length; i++) s += a[u[i] % a.length]; return s;
+}
+async function fnErr(r) {
+  if (!r.error) return null;
+  try { var j = await r.error.context.json(); if (j && j.error) return j.error; } catch (e) { }
+  return r.error.message || "Erreur";
+}
+
+/* ---------- 1. Capture du lien d'affiliation + rattachement ---------- */
+try {
+  var q0 = new URLSearchParams(location.search).get("ref");
+  if (q0 && /^[A-Za-z0-9_-]{3,24}$/.test(q0)) localStorage.setItem(LS, JSON.stringify({ c: q0.toUpperCase(), t: Date.now() }));
+} catch (e) { }
+function getRef() { try { var o = JSON.parse(localStorage.getItem(LS) || "null"); if (!o || Date.now() - o.t > REF_DAYS * 864e5) { localStorage.removeItem(LS); return ""; } return o.c; } catch (e) { return ""; } }
+function clearRef() { try { localStorage.removeItem(LS); } catch (e) { } }
+var attaching = false;
+/* Appelée juste après la création d'un établissement. Ne bloque jamais l'inscription. */
+async function attach(nom) {
+  var c = getRef(); if (!c || !sb() || attaching) return null; attaching = true;
+  try {
+    var r = await sb().rpc("amb_rattacher", { p_code: c, p_etab_nom: nom || null });
+    if (r.error) throw r.error;
+    var s = r.data && r.data.statut;
+    if (["ok", "deja_affilie", "code_invalide", "hors_fenetre", "refuse"].indexOf(s) >= 0) clearRef();
+    return r.data;
+  } catch (e) { console.warn("[ambassadeurs] rattachement différé :", (e && e.message) || e); return null; }
+  finally { attaching = false; }
+}
+(function watch(n) {
+  var c = sb(); if (!c) { if (n < 40) setTimeout(function () { watch(n + 1); }, 500); return; }
+  c.auth.onAuthStateChange(function (ev) { if (ev === "SIGNED_IN" && getRef()) setTimeout(function () { attach(); }, 1500); });
+})(0);
+
+/* ---------- 2. Hooks financiers (appelés par finPaySave / finRecDel) ---------- */
+async function commission(rec, formule) {
+  var r = await sb().rpc("amb_enregistrer_commission", { p_etab_id: String(rec.etab), p_paiement_ref: String(rec.id), p_formule: formule || "", p_montant: Number(rec.montant) || 0, p_date: rec.date });
+  if (r.error) throw new Error(r.error.message);
+  return r.data;
+}
+async function onPaiement(rec, formule) {
+  if (!rec || !rec.etab || !sb()) return;
+  try {
+    var d = await commission(rec, formule);
+    if (d && d.statut === "creee") { T("Commission ambassadeur générée : " + fm(d.montant)); AX.d = null; }
+  } catch (e) { T("Commission ambassadeur non enregistrée (" + e.message + ") — utilisez « Réconcilier » dans Ambassadeurs"); }
+}
+async function onRecDel(id) {
+  if (!sb()) return;
+  try { await sb().rpc("amb_annuler_commission", { p_paiement_ref: String(id), p_motif: "Recette supprimée / paiement remboursé" }); AX.d = null; } catch (e) { }
+}
+async function reconcilier() {
+  try {
+    loadRegistry(); var rec = ((REGISTRY.fin || {}).rec || []).filter(function (r) { return r.etab && r.montant > 0 && /^Abonnement/i.test(r.note || ""); });
+    var n = 0, k = 0;
+    for (var i = 0; i < rec.length; i++) {
+      var m = /^Abonnement\s+(\S+)/i.exec(rec[i].note || ""), d = await commission(rec[i], m ? m[1] : "");
+      k++; if (d && d.statut === "creee") n++;
+    }
+    T(n + " commission(s) créée(s) sur " + k + " paiement(s) examiné(s)"); refresh();
+  } catch (e) { T("Réconciliation impossible : " + e.message); }
+}
+
+/* ---------- 3. Fenêtres modales (hors #plat) ---------- */
+function css() {
+  if (document.getElementById("amb-css")) return;
+  var s = document.createElement("style"); s.id = "amb-css";
+  s.textContent =
+".ax-ov{position:fixed;inset:0;background:rgba(8,22,51,.6);z-index:200000;display:flex;align-items:center;justify-content:center;padding:14px;font-family:system-ui,Segoe UI,Roboto,sans-serif}" +
+".ax-md{background:#fff;color:#0d2250;border-radius:16px;max-width:520px;width:100%;max-height:92vh;overflow:auto;padding:22px;box-shadow:0 24px 60px rgba(0,0,0,.35)}" +
+".ax-md h3{margin:0 0 12px;font-size:19px}.ax-md label{display:block;font-size:12px;font-weight:700;color:#55627f;margin:10px 0 4px}" +
+".ax-md input,.ax-md select,.ax-md textarea{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #cfd8ea;border-radius:10px;font:inherit;color:#0d2250;background:#fff}" +
+".ax-ma{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}.ax-er{color:#b42318;font-size:13px;margin-top:8px;min-height:16px}" +
+".ax-btn{border:0;border-radius:10px;padding:10px 16px;font-weight:700;cursor:pointer;background:linear-gradient(135deg,#d4af37,#f0cf6a);color:#0d2250}" +
+".ax-btn.g{background:#eef2f9;color:#0d2250}.ax-btn:disabled{opacity:.55;cursor:wait}" +
+".ax-note{font-size:12px;color:#6b7893;margin-top:6px}.ax-cred{background:#f4f7fc;border:1px dashed #9a782b;border-radius:10px;padding:12px;font-family:ui-monospace,monospace;font-size:13px;word-break:break-all;line-height:1.7}" +
+/* badges (lisibles sur fond sombre ou clair) */
+".ax-b{display:inline-block;padding:2px 9px;border-radius:99px;font-size:11px;font-weight:800;letter-spacing:.3px}" +
+".ax-b.ok{background:rgba(34,197,94,.18);color:#16a34a}.ax-b.wa{background:rgba(245,158,11,.2);color:#d97706}.ax-b.ko{background:rgba(239,68,68,.18);color:#dc2626}" +
+".ax-b.go{background:rgba(212,175,55,.22);color:#b8901d}.ax-b.bl{background:rgba(59,130,246,.18);color:#2563eb}" +
+".ax-lk{font-family:ui-monospace,monospace;font-size:13px;word-break:break-all}";
+  document.head.appendChild(s);
+}
+function modal(title, body, okLabel, onOk) {
+  css();
+  var o = document.createElement("div"); o.className = "ax-ov";
+  o.innerHTML = '<div class="ax-md"><h3>' + E(title) + '</h3><div>' + body + '</div><div class="ax-er"></div><div class="ax-ma"><button class="ax-btn g" data-x>' + (okLabel ? "Annuler" : "Fermer") + '</button>' + (okLabel ? '<button class="ax-btn" data-ok>' + E(okLabel) + '</button>' : "") + '</div></div>';
+  document.body.appendChild(o);
+  o.querySelector("[data-x]").onclick = function () { o.remove(); };
+  var ok = o.querySelector("[data-ok]");
+  if (ok) ok.onclick = async function () {
+    ok.disabled = true;
+    try { await onOk(o); } catch (e) { o.querySelector(".ax-er").textContent = e.message || String(e); ok.disabled = false; return; }
+    o.remove();
+  };
+  return o;
+}
+function val(o, n) { var e = o.querySelector('[name="' + n + '"]'); return e ? String(e.value).trim() : ""; }
+function opts(arr, sel) { return arr.map(function (x) { return "<option" + (x === sel ? " selected" : "") + ">" + E(x) + "</option>"; }).join(""); }
+
+/* ---------- 4. ADMINISTRATION · onglet « Ambassadeurs » ---------- */
+var AX = { v: "list", id: null, d: null, loading: false, err: "", ck: {}, ex: new Date().getFullYear(), pb: "", pdef: false, pn: "" };
+function redraw() { try { if (PSX.tab === "amb") platDraw(); } catch (e) { } }
+async function load() {
+  AX.loading = true; AX.err = "";
+  try {
+    var c = sb(), g = function (t, o) { return c.from(t).select("*").order(o, { ascending: false }).limit(5000); };
+    var R = await Promise.all([g("ambassadeurs", "created_at"), g("ambassadeur_affiliations", "created_at"), g("ambassadeur_commissions", "created_at"),
+      g("ambassadeur_paiements", "created_at"), g("ambassadeur_primes", "exercice"), g("ambassadeur_exercices", "exercice"), g("ambassadeur_historique", "created_at")]);
+    R.forEach(function (r) { if (r.error) throw new Error(r.error.message); });
+    AX.d = { amb: R[0].data, aff: R[1].data, com: R[2].data, pai: R[3].data, pri: R[4].data, exe: R[5].data, his: R[6].data };
+  } catch (e) { AX.err = e.message || String(e); }
+  AX.loading = false; redraw();
+}
+function refresh() { AX.d = null; AX.err = ""; load(); redraw(); }
+function go(v, id) { AX.v = v; AX.id = id || null; AX.ck = {}; redraw(); try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch (e) { } }
+function A(id) { return AX.d.amb.filter(function (a) { return a.id === id; })[0]; }
+function nomA(a) { return a ? E(a.prenom + " " + a.nom) : "–"; }
+function sum(arr, f) { return arr.reduce(function (s, x) { return s + Number(f(x) || 0); }, 0); }
+function bSt(s) { return '<span class="ax-b ' + (s === "actif" ? "ok" : s === "suspendu" ? "wa" : "ko") + '">' + ST[s] + "</span>"; }
+function bCat(c) { return '<span class="ax-b ' + (c === "fondateur" ? "go" : "bl") + '">' + (c === "fondateur" ? "FONDATEUR" : "CLASSIQUE") + "</span>"; }
+function bCom(s) { return '<span class="ax-b ' + (s === "payee" ? "ok" : s === "validee" ? "bl" : s === "annulee" ? "ko" : "wa") + '">' + CS[s] + "</span>"; }
+function bPri(s) { return '<span class="ax-b ' + (s === "payee" ? "ok" : s === "validee" ? "bl" : s === "attente_validation" ? "wa" : "go") + '">' + PS[s] + "</span>"; }
+function stats(a) {
+  var d = AX.d, com = d.com.filter(function (x) { return x.ambassadeur_id === a.id && x.statut !== "annulee"; });
+  return { aff: d.aff.filter(function (x) { return x.ambassadeur_id === a.id; }).length,
+    conf: Object.keys(com.reduce(function (o, x) { o[x.etab_id] = 1; return o; }, {})).length,
+    tot: sum(com, function (x) { return x.montant_commission; }),
+    paye: sum(com.filter(function (x) { return x.statut === "payee"; }), function (x) { return x.montant_commission; }),
+    apayer: sum(com.filter(function (x) { return x.statut !== "payee"; }), function (x) { return x.montant_commission; }) };
+}
+function kpi(v, l, extra) { return '<div class="pl-kpi"' + (extra || "") + '><div class="v" style="font-size:20px">' + v + '</div><div class="l">' + l + "</div></div>"; }
+
+PVX.amb = function () {
+  if (!sb()) return '<div class="card"><h3>Ambassadeurs</h3><p class="mu">Connexion Supabase indisponible : connectez-vous en administrateur de la plateforme.</p></div>';
+  if (!AX.d && !AX.loading && !AX.err) load();
+  if (AX.err) return '<div class="card"><h3>Ambassadeurs</h3><p style="color:#f87171">' + E(AX.err) + '</p><p class="mu">Si le message indique que la table est introuvable, exécutez d\'abord la migration SQL 01_migration_ambassadeurs.sql.</p><button class="btn g" onclick="WGP_AMB.refresh()">Réessayer</button></div>';
+  if (!AX.d) return '<div class="card"><p class="mu">Chargement des ambassadeurs…</p></div>';
+  return AX.v === "fiche" && AX.id && A(AX.id) ? vFiche(A(AX.id)) : AX.v === "primes" ? vPrimes() : vList();
+};
+
+function vList() {
+  var d = AX.d, com = d.com.filter(function (x) { return x.statut !== "annulee"; });
+  var att = com.filter(function (x) { return x.statut === "en_attente"; }), val_ = com.filter(function (x) { return x.statut === "validee"; });
+  var nPri = d.pri.filter(function (p) { return p.statut === "attente_validation"; }).length;
+  var rows = d.amb.map(function (a) {
+    var s = stats(a);
+    return '<tr style="cursor:pointer" onclick="WGP_AMB.go(\'fiche\',\'' + a.id + '\')"><td><b>' + nomA(a) + '</b><div class="mu" style="font-size:11px">' + E(a.identifiant) + '</div></td><td><b>' + E(a.code) + "</b></td><td>" + bCat(a.categorie) + "</td><td>" + bSt(a.statut) + '</td><td class="n">' + s.aff + '</td><td class="n">' + s.conf + '</td><td class="n">' + fm(s.tot) + '</td><td class="n">' + fm(s.apayer) + '</td><td><button class="btn g">Fiche</button></td></tr>';
+  }).join("") || '<tr><td colspan="9" class="mu">Aucun ambassadeur pour le moment.</td></tr>';
+  return '<div class="pl-kpis">' + kpi(d.amb.filter(function (a) { return a.statut === "actif"; }).length, "Ambassadeurs actifs") + kpi(d.aff.length, "Établissements affiliés") +
+    kpi(att.length + " · " + fm(sum(att, function (x) { return x.montant_commission; })), "Commissions à valider") + kpi(fm(sum(val_, function (x) { return x.montant_commission; })), "Validées, à payer") + kpi(nPri, "Primes à valider") + "</div>" +
+    '<div class="card"><div class="pl-row"><button class="btn" onclick="WGP_AMB.nouveau()">+ Nouvel ambassadeur</button><button class="btn g" onclick="WGP_AMB.go(\'primes\')">★ Gestion des primes annuelles</button><button class="btn g" onclick="WGP_AMB.reconcilier()" title="Rattrape les paiements d\'abonnement dont la commission n\'a pas été enregistrée">⟳ Réconcilier les commissions</button></div></div>' +
+    '<div class="card"><h3>Ambassadeurs (' + d.amb.length + ')</h3><div class="tw"><table><tr><th>Ambassadeur</th><th>Code</th><th>Catégorie</th><th>Statut</th><th class="n">Affiliés</th><th class="n">Confirmés</th><th class="n">Commissions</th><th class="n">À payer</th><th></th></tr>' + rows + "</table></div></div>";
+}
+
+function vFiche(a) {
+  var d = AX.d, s = stats(a), L = lien(a.code);
+  var aff = d.aff.filter(function (x) { return x.ambassadeur_id === a.id; });
+  var com = d.com.filter(function (x) { return x.ambassadeur_id === a.id; });
+  var pai = d.pai.filter(function (x) { return x.ambassadeur_id === a.id; });
+  var his = d.his.filter(function (x) { return x.ambassadeur_id === a.id; });
+  var pri = d.pri.filter(function (x) { return x.ambassadeur_id === a.id; });
+  var ckN = com.filter(function (x) { return AX.ck[x.id] && x.statut === "en_attente"; }).length, ckV = com.filter(function (x) { return AX.ck[x.id] && x.statut === "validee"; });
+  var affT = aff.map(function (x) {
+    var n = com.filter(function (c) { return c.etab_id === x.etab_id && c.statut !== "annulee"; }).length;
+    return "<tr><td>" + E(x.etab_nom || x.etab_id) + "</td><td>" + fd(x.created_at) + "</td><td>" + (n ? '<span class="ax-b ok">Abonnement confirmé</span>' : '<span class="ax-b wa">En attente de souscription</span>') + "</td></tr>";
+  }).join("") || '<tr><td colspan="3" class="mu">Aucun établissement affilié</td></tr>';
+  var comT = com.map(function (x) {
+    var aff_ = aff.filter(function (y) { return y.etab_id === x.etab_id; })[0], sel = x.statut === "en_attente" || x.statut === "validee";
+    return "<tr><td>" + (sel ? '<input type="checkbox" ' + (AX.ck[x.id] ? "checked " : "") + 'onchange="WGP_AMB.ck(\'' + x.id + '\',this.checked)">' : "") + "</td><td>" + fd(x.date_paiement) + "</td><td>" + E((aff_ && aff_.etab_nom) || x.etab_id) + (x.est_renouvellement ? ' <span class="mu">(renouv.)</span>' : "") + "</td><td>" + E(x.formule || "") + '</td><td class="n">' + fm(x.montant_paye) + '</td><td class="n">' + x.taux + ' %</td><td class="n"><b>' + fm(x.montant_commission) + "</b></td><td>" + bCom(x.statut) + (x.a_regulariser ? ' <span class="ax-b ko">Remboursement à régulariser</span>' : "") + "</td></tr>";
+  }).join("") || '<tr><td colspan="8" class="mu">Aucune commission</td></tr>';
+  var paiT = pai.map(function (x) { return "<tr><td>" + fd(x.date_paiement) + "</td><td>" + (x.type === "prime" ? "Prime annuelle" : "Commissions") + "</td><td>" + E(x.mode || "") + "</td><td>" + E(x.reference || "") + '</td><td class="n">' + fm(x.montant) + "</td></tr>"; }).join("") || '<tr><td colspan="5" class="mu">Aucun paiement</td></tr>';
+  var hisT = his.map(function (x) { return "<tr><td>" + fd(x.created_at) + "</td><td>" + E(x.type) + "</td><td>" + E((x.ancien || "–") + " → " + (x.nouveau || "–")) + "</td><td>" + E(x.motif || "") + "</td></tr>"; }).join("");
+  var priC = a.categorie !== "fondateur" ? "" : '<div class="card"><h3>★ Prime annuelle (5 % du bénéfice de référence)</h3><div class="tw"><table><tr><th>Exercice</th><th class="n">Estimée</th><th class="n">Validée</th><th class="n">Payée</th><th>Statut</th><th></th></tr>' +
+    (pri.map(function (p) {
+      return "<tr><td><b>" + p.exercice + '</b></td><td class="n">' + fm(p.montant_estime) + '</td><td class="n">' + fm(p.montant_valide) + '</td><td class="n">' + fm(p.montant_paye) + "</td><td>" + bPri(p.statut) + "</td><td>" +
+        (p.statut === "attente_validation" || p.statut === "en_cours" ? '<button class="btn g" onclick="WGP_AMB.primeValider(\'' + p.id + '\')">Valider</button>' : "") +
+        (p.statut === "validee" ? '<button class="btn g" onclick="WGP_AMB.primePayer(\'' + p.id + '\')">Enregistrer un paiement</button>' : "") + "</td></tr>";
+    }).join("") || '<tr><td colspan="6" class="mu">Aucune prime calculée. Rendez-vous dans « Gestion des primes annuelles ».</td></tr>') + "</table></div></div>";
+
+  return '<div class="card"><div class="pl-row"><button class="btn g" onclick="WGP_AMB.go(\'list\')">← Retour</button><button class="btn g" onclick="WGP_AMB.modifier(\'' + a.id + '\')">Modifier les informations</button><button class="btn g" onclick="WGP_AMB.mdp(\'' + a.id + '\')">Nouveau mot de passe</button></div></div>' +
+    '<div class="card"><h3>' + nomA(a) + " " + bCat(a.categorie) + " " + bSt(a.statut) + '</h3><p class="mu">' + E(a.mention || CAT[a.categorie]) + "<br>Identifiant de connexion : <b>" + E(a.identifiant) + "</b> · Code d'affiliation : <b>" + E(a.code) + "</b><br>E-mail : " + E(a.email || "–") + " · Téléphone : " + E(a.telephone || "–") + " · Créé le " + fd(a.created_at) +
+    (a.statut !== "actif" ? '<br><b>Depuis le ' + fd(a.statut_date) + " — motif : " + E(a.statut_motif || "") + "</b>" : "") + "</p></div>" +
+    '<div class="pl-kpis">' + kpi(s.aff, "Établissements affiliés") + kpi(s.conf, "Abonnements confirmés") + kpi(fm(s.tot), "Commissions générées") + kpi(fm(s.paye), "Déjà payées") + kpi(fm(s.apayer), "En attente de paiement") + "</div>" +
+    '<div class="card"><h3>Lien personnel</h3><p class="ax-lk">' + E(L) + '</p><button class="btn g" onclick="WGP_AMB.copy(\'' + E(L) + '\')">Copier le lien</button></div>' +
+    '<div class="card"><h3>État du compte</h3><div class="pl-row"><label>Nouveau statut<br><select id="ax_st"><option value="actif">ACTIF</option><option value="suspendu">SUSPENDU</option><option value="desactive">DÉSACTIVÉ</option></select></label><label>Motif (obligatoire sauf réactivation)<br><input id="ax_mo" style="width:300px" placeholder="Motif de la décision"></label><button class="btn" onclick="WGP_AMB.statut(\'' + a.id + '\')">Appliquer</button></div><p class="mu">La suspension ou la désactivation ne supprime ni l\'historique, ni les établissements affiliés, ni les paiements : les droits financiers acquis sont conservés.</p></div>' +
+    '<div class="card"><h3>Établissements affiliés (' + aff.length + ')</h3><div class="tw"><table><tr><th>Établissement</th><th>Affilié le</th><th>Statut</th></tr>' + affT + "</table></div></div>" +
+    '<div class="card"><h3>Commissions (' + com.length + ')</h3><div class="pl-row" style="margin-bottom:8px"><button class="btn g" onclick="WGP_AMB.valider()"' + (ckN ? "" : " disabled") + ">Valider la sélection (" + ckN + ')</button><button class="btn" onclick="WGP_AMB.payer(\'' + a.id + '\')"' + (ckV.length ? "" : " disabled") + ">Enregistrer le paiement (" + ckV.length + " validée(s) · " + fm(sum(ckV, function (x) { return x.montant_commission; })) + ')</button></div><div class="tw"><table><tr><th></th><th>Date</th><th>Établissement</th><th>Offre</th><th class="n">Payé</th><th class="n">Taux</th><th class="n">Commission</th><th>Statut</th></tr>' + comT + "</table></div></div>" +
+    priC + '<div class="card"><h3>Paiements effectués</h3><div class="tw"><table><tr><th>Date</th><th>Type</th><th>Mode</th><th>Référence</th><th class="n">Montant</th></tr>' + paiT + "</table></div></div>" +
+    '<div class="card"><h3>Historique des décisions</h3><div class="tw"><table><tr><th>Date</th><th>Type</th><th>Changement</th><th>Motif</th></tr>' + (hisT || '<tr><td colspan="4" class="mu">–</td></tr>') + "</table></div></div>";
+}
+
+function vPrimes() {
+  var d = AX.d, ex = d.exe.filter(function (e) { return e.exercice === +AX.ex; })[0], pr = d.pri.filter(function (p) { return p.exercice === +AX.ex; });
+  var fonds = d.amb.filter(function (a) { return a.categorie === "fondateur"; }).length;
+  var hist = d.exe.map(function (e) {
+    var ps = d.pri.filter(function (p) { return p.exercice === e.exercice; });
+    return '<tr style="cursor:pointer" onclick="WGP_AMB.ex(' + e.exercice + ')"><td><b>' + e.exercice + '</b></td><td class="n">' + fm(e.benefice_reference) + "</td><td>" + (e.benefice_statut === "definitif" ? '<span class="ax-b ok">DÉFINITIF</span>' : '<span class="ax-b wa">PROVISOIRE</span>') + '</td><td class="n">' + fm(sum(ps, function (p) { return p.montant_valide; })) + '</td><td class="n">' + fm(sum(ps, function (p) { return p.montant_paye; })) + "</td></tr>";
+  }).join("") || '<tr><td colspan="5" class="mu">Aucun exercice enregistré</td></tr>';
+  var rows = pr.map(function (p) {
+    return "<tr><td><b>" + nomA(A(p.ambassadeur_id)) + '</b></td><td class="n">' + p.taux + ' %</td><td class="n">' + fm(p.montant_estime) + '</td><td class="n">' + fm(p.montant_valide) + '</td><td class="n">' + fm(p.montant_paye) + "</td><td>" + bPri(p.statut) + "</td><td>" +
+      (p.statut === "attente_validation" ? '<button class="btn g" onclick="WGP_AMB.primeValider(\'' + p.id + '\')">Valider</button>' : "") +
+      (p.statut === "validee" ? '<button class="btn g" onclick="WGP_AMB.primePayer(\'' + p.id + '\')">Enregistrer un paiement</button>' : "") + "</td></tr>";
+  }).join("") || '<tr><td colspan="7" class="mu">Aucune prime pour cet exercice.</td></tr>';
+  var tot = sum(pr, function (p) { return p.montant_estime; });
+  return '<div class="card"><button class="btn g" onclick="WGP_AMB.go(\'list\')">← Retour aux ambassadeurs</button></div>' +
+    '<div class="card"><h3>Gestion des primes annuelles — Ambassadeurs Fondateurs</h3><p class="mu">Prime individuelle = Bénéfice de référence × 5 %, conformément à la convention de chaque ambassadeur fondateur (' + fonds + ' compte(s) fondateur). Cette prime contractuelle est distincte des dividendes liés au capital social. Un bénéfice <b>provisoire</b> n\'ouvre droit qu\'à une estimation : il doit être marqué <b>définitif</b> avant toute validation.</p>' +
+    '<div class="pl-row"><label>Exercice comptable<br><input type="number" min="2020" max="2100" value="' + E(AX.ex) + '" style="width:110px" onchange="WGP_AMB.pf(\'ex\',this.value)"></label><label>Bénéfice de référence (FCFA)<br><input type="number" min="0" value="' + E(AX.pb || (ex ? ex.benefice_reference : "")) + '" style="width:170px" onchange="WGP_AMB.pf(\'pb\',this.value)"></label><label><input type="checkbox" ' + (AX.pdef ? "checked " : "") + 'onchange="WGP_AMB.pf(\'pdef\',this.checked)"> Bénéfice validé (définitif)</label><button class="btn" onclick="WGP_AMB.primeCalc()">Calculer / enregistrer</button></div></div>' +
+    '<div class="card"><h3>Primes de l\'exercice ' + E(AX.ex) + (ex ? " · bénéfice " + fm(ex.benefice_reference) + " " + (ex.benefice_statut === "definitif" ? '<span class="ax-b ok">DÉFINITIF</span>' : '<span class="ax-b wa">PROVISOIRE</span>') : "") + '</h3><div class="tw"><table><tr><th>Ambassadeur fondateur</th><th class="n">Taux</th><th class="n">Estimée</th><th class="n">Validée</th><th class="n">Payée</th><th>Statut</th><th></th></tr>' + rows + "</table></div>" +
+    (pr.length ? '<p class="mu">Total estimé : <b>' + fm(tot) + "</b> (" + (pr.length * 5) + " % du bénéfice de référence).</p>" : "") +
+    (ex && ex.benefice_statut !== "definitif" ? '<button class="btn g" onclick="WGP_AMB.exDef(' + ex.exercice + ')">Marquer le bénéfice comme définitif</button>' : "") + "</div>" +
+    '<div class="card"><h3>Historique des exercices</h3><div class="tw"><table><tr><th>Exercice</th><th class="n">Bénéfice de référence</th><th>Statut</th><th class="n">Primes validées</th><th class="n">Primes payées</th></tr>' + hist + "</table></div></div>";
+}
+
+/* ---- actions administrateur ---- */
+async function run(fn, okMsg) { try { await fn(); if (okMsg) T(okMsg); refresh(); } catch (e) { T("Échec : " + (e.message || e)); } }
+function nouveau() {
+  var o = modal("Nouvel ambassadeur",
+    '<label>Prénom</label><input name="prenom"><label>Nom</label><input name="nom"><label>Adresse e-mail</label><input name="email" type="email"><label>Téléphone</label><input name="tel" type="tel">' +
+    '<label>Identifiant de connexion</label><input name="ident" autocapitalize="off" placeholder="ex. jean.mba"><label>Mot de passe sécurisé (10 caractères min.)</label><div style="display:flex;gap:8px"><input name="pwd" value="' + E(genPwd()) + '"><button type="button" class="ax-btn g" data-gen>↻</button></div>' +
+    '<label>Catégorie</label><select name="cat"><option value="classique">Ambassadeur Classique — 7 % de commission</option><option value="fondateur">Ambassadeur Fondateur — 20 % + prime annuelle 5 %</option></select>',
+    "Créer le compte", async function (m) {
+      var r = await sb().functions.invoke("creer-ambassadeur", { body: { action: "creer", prenom: val(m, "prenom"), nom: val(m, "nom"), email: val(m, "email"), telephone: val(m, "tel"), identifiant: val(m, "ident"), password: val(m, "pwd"), categorie: val(m, "cat") } });
+      var er = await fnErr(r); if (er) throw new Error(er);
+      var a = r.data.ambassadeur; refresh();
+      setTimeout(function () {
+        modal("Compte créé", '<p>Transmettez ces accès à l\'ambassadeur (le mot de passe ne sera plus consultable) :</p><div class="ax-cred">Espace : ' + E(baseUrl() + "#ambassadeur") + "<br>Identifiant : " + E(a.identifiant) + "<br>Mot de passe : " + E(val(m, "pwd")) + "<br>Lien d'affiliation : " + E(lien(a.code)) + "</div>", null);
+      }, 50);
+    });
+  o.querySelector("[data-gen]").onclick = function () { o.querySelector('[name="pwd"]').value = genPwd(); };
+}
+function modifier(id) {
+  var a = A(id);
+  modal("Modifier les informations", '<label>Prénom</label><input name="prenom" value="' + E(a.prenom) + '"><label>Nom</label><input name="nom" value="' + E(a.nom) + '"><label>E-mail</label><input name="email" value="' + E(a.email || "") + '"><label>Téléphone</label><input name="tel" value="' + E(a.telephone || "") + '"><p class="ax-note">L\'identifiant, le code d\'affiliation et la catégorie ne sont pas modifiables.</p>', "Enregistrer", async function (m) {
+    must(await sb().rpc("amb_modifier", { p_id: id, p_nom: val(m, "nom"), p_prenom: val(m, "prenom"), p_email: val(m, "email"), p_tel: val(m, "tel") })); refresh();
+  });
+}
+function mdp(id) {
+  modal("Nouveau mot de passe", '<label>Mot de passe (10 caractères min.)</label><input name="pwd" value="' + E(genPwd()) + '"><p class="ax-note">Notez-le avant de valider : il ne sera plus consultable.</p>', "Appliquer", async function (m) {
+    var r = await sb().functions.invoke("creer-ambassadeur", { body: { action: "reinitialiser_mdp", ambassadeur_id: id, password: val(m, "pwd") } });
+    var er = await fnErr(r); if (er) throw new Error(er); T("Mot de passe modifié");
+  });
+}
+function statut(id) {
+  var s = document.getElementById("ax_st").value, m = (document.getElementById("ax_mo").value || "").trim();
+  if (s !== "actif" && m.length < 3) { T("Un motif est obligatoire"); return; }
+  run(async function () { must(await sb().rpc("amb_changer_statut", { p_id: id, p_statut: s, p_motif: m || null })); }, "Statut mis à jour");
+}
+function valider() {
+  var ids = AX.d.com.filter(function (x) { return AX.ck[x.id] && x.statut === "en_attente"; }).map(function (x) { return x.id; }); if (!ids.length) return;
+  run(async function () { must(await sb().rpc("amb_valider_commissions", { p_ids: ids })); AX.ck = {}; }, ids.length + " commission(s) validée(s)");
+}
+function payer(id) {
+  var L = AX.d.com.filter(function (x) { return AX.ck[x.id] && x.statut === "validee"; }), tot = sum(L, function (x) { return x.montant_commission; });
+  modal("Enregistrer le paiement", "<p>" + L.length + " commission(s) validée(s) — total <b>" + fm(tot) + '</b></p><label>Date du paiement</label><input name="d" type="date" value="' + new Date().toISOString().slice(0, 10) + '"><label>Mode</label><select name="m">' + opts(MODES) + '</select><label>Référence</label><input name="r">', "Enregistrer", async function (m) {
+    must(await sb().rpc("amb_payer_commissions", { p_ambassadeur: id, p_ids: L.map(function (x) { return x.id; }), p_date: val(m, "d"), p_mode: val(m, "m"), p_ref: val(m, "r") })); AX.ck = {}; refresh(); T("Paiement enregistré");
+  });
+}
+function pf(k, v) { AX[k] = v; if (k === "ex") { AX.pb = ""; AX.pdef = false; redraw(); } }
+function primeCalc() {
+  var b = Number(AX.pb || ((AX.d.exe.filter(function (e) { return e.exercice === +AX.ex; })[0] || {}).benefice_reference));
+  if (!(b >= 0) || AX.pb === "" && !AX.d.exe.some(function (e) { return e.exercice === +AX.ex; })) { T("Saisissez le bénéfice de référence"); return; }
+  run(async function () { must(await sb().rpc("amb_prime_enregistrer", { p_exercice: +AX.ex, p_benefice: b, p_definitif: !!AX.pdef, p_note: null })); AX.pb = ""; }, "Primes calculées (" + (AX.pdef ? "définitif" : "estimation provisoire") + ")");
+}
+function exDef(e) { run(async function () { must(await sb().rpc("amb_exercice_definitif", { p_exercice: e })); }, "Bénéfice marqué définitif"); }
+function primeValider(id) { run(async function () { must(await sb().rpc("amb_prime_valider", { p_prime_id: id })); }, "Prime validée"); }
+function primePayer(id) {
+  var p = AX.d.pri.filter(function (x) { return x.id === id; })[0], reste = Number(p.montant_valide) - Number(p.montant_paye);
+  modal("Paiement de la prime " + p.exercice, "<p>" + nomA(A(p.ambassadeur_id)) + " — reste à payer <b>" + fm(reste) + '</b></p><label>Montant (FCFA)</label><input name="mt" type="number" value="' + reste + '"><label>Date</label><input name="d" type="date" value="' + new Date().toISOString().slice(0, 10) + '"><label>Mode</label><select name="m">' + opts(MODES) + '</select><label>Référence</label><input name="r">', "Enregistrer", async function (m) {
+    must(await sb().rpc("amb_prime_payer", { p_prime_id: id, p_montant: Number(val(m, "mt")), p_date: val(m, "d"), p_mode: val(m, "m"), p_ref: val(m, "r") })); refresh(); T("Paiement de prime enregistré");
+  });
+}
+
+/* ---------- 5. ESPACE PERSONNEL DE L'AMBASSADEUR ---------- */
+function ambCss() {
+  if (document.getElementById("am-css")) return;
+  var s = document.createElement("style"); s.id = "am-css";
+  s.textContent =
+"#am-root{position:fixed;inset:0;z-index:100000;overflow:auto;background:#eef2f9;color:#0d2250;font-family:system-ui,Segoe UI,Roboto,sans-serif;-webkit-font-smoothing:antialiased}" +
+"#am-root *{box-sizing:border-box}.am-top{background:linear-gradient(135deg,#081633,#0d2250 60%,#14307a);color:#fff;padding:14px 22px;display:flex;align-items:center;gap:14px;justify-content:space-between;flex-wrap:wrap;position:sticky;top:0;z-index:5;box-shadow:0 4px 18px rgba(8,22,51,.35)}" +
+".am-brand{display:flex;align-items:center;gap:12px}.am-mark{width:40px;height:40px;border-radius:11px;background:linear-gradient(135deg,#d4af37,#f0cf6a);color:#0d2250;font-weight:900;font-size:21px;display:grid;place-items:center}" +
+".am-brand b{font-size:17px;letter-spacing:.3px}.am-brand b span{color:#f0cf6a}.am-brand small{display:block;font-size:10px;letter-spacing:1.6px;color:#9aacca}" +
+".am-who{display:flex;align-items:center;gap:12px;font-size:13px}.am-who button{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:9px;padding:8px 13px;cursor:pointer;font-weight:600}" +
+".am-wrap{max-width:1180px;margin:0 auto;padding:22px 18px 60px}.am-hero{background:linear-gradient(135deg,#0d2250,#14307a);border-radius:20px;color:#fff;padding:26px;position:relative;overflow:hidden;box-shadow:0 14px 34px rgba(13,34,80,.28)}" +
+".am-hero:after{content:'';position:absolute;right:-60px;top:-60px;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle,rgba(212,175,55,.35),transparent 70%)}" +
+".am-hero h1{margin:0 0 4px;font-size:26px}.am-hero p{margin:0;color:#c9d5ee}.am-tag{display:inline-block;margin-top:10px;background:linear-gradient(135deg,#d4af37,#f0cf6a);color:#0d2250;font-weight:800;font-size:12px;padding:5px 12px;border-radius:99px}" +
+".am-link{margin-top:18px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);border-radius:14px;padding:14px;position:relative;z-index:1}.am-link small{color:#f0cf6a;font-weight:700;letter-spacing:1px;font-size:11px}" +
+".am-url{font-family:ui-monospace,monospace;font-size:14px;word-break:break-all;margin:6px 0 10px}.am-row{display:flex;gap:10px;flex-wrap:wrap}" +
+".am-btn{border:0;border-radius:10px;padding:10px 16px;font-weight:700;cursor:pointer;background:linear-gradient(135deg,#d4af37,#f0cf6a);color:#0d2250}.am-btn.g{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.3)}" +
+".am-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:14px;margin:20px 0}.am-k{background:#fff;border-radius:16px;padding:18px;box-shadow:0 6px 20px rgba(13,34,80,.07);border-top:4px solid #d4af37}" +
+".am-k .l{font-size:12px;color:#6b7893;font-weight:700;letter-spacing:.3px}.am-k .v{font-size:25px;font-weight:800;margin-top:6px}.am-k.b{border-top-color:#3b82f6}.am-k.g{border-top-color:#22c55e}.am-k.o{border-top-color:#f59e0b}" +
+".am-card{background:#fff;border-radius:16px;padding:20px;box-shadow:0 6px 20px rgba(13,34,80,.07);margin-bottom:18px}.am-card h3{margin:0 0 12px;font-size:17px}" +
+".am-grid{display:grid;grid-template-columns:1.3fr 1fr;gap:18px}@media(max-width:860px){.am-grid{grid-template-columns:1fr}}" +
+".am-prime{background:linear-gradient(135deg,#fff8e1,#fff);border:1px solid #ecd58a}.am-pr{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:10px}.am-pr div{background:#fff;border-radius:12px;padding:12px;border:1px solid #f0e2b0}.am-pr small{display:block;font-size:11px;color:#6b7893;font-weight:700}.am-pr b{font-size:17px}" +
+".am-ch{display:flex;align-items:flex-end;gap:6px;height:170px;padding-top:10px}.am-bar{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:10px;color:#6b7893}.am-bar i{display:block;width:100%;max-width:34px;border-radius:7px 7px 0 0;background:linear-gradient(180deg,#f0cf6a,#d4af37);min-height:2px}" +
+".am-tw{overflow-x:auto}.am-card table{width:100%;border-collapse:collapse;font-size:13px}.am-card th{text-align:left;color:#6b7893;font-size:11px;letter-spacing:.4px;padding:8px;border-bottom:2px solid #eef2f9;white-space:nowrap}.am-card td{padding:10px 8px;border-bottom:1px solid #eef2f9}.am-card .n{text-align:right;white-space:nowrap}" +
+".am-ban{background:#fff4e5;border:1px solid #f5c26b;color:#8a4b00;border-radius:12px;padding:12px 16px;margin-bottom:16px;font-size:14px}.am-mu{color:#6b7893;font-size:12px}" +
+".am-login{min-height:100%;display:grid;place-items:center;padding:20px;background:linear-gradient(135deg,#081633,#14307a)}.am-lb{background:#fff;border-radius:20px;max-width:400px;width:100%;padding:30px;box-shadow:0 30px 70px rgba(0,0,0,.4)}" +
+".am-lb h2{margin:14px 0 4px}.am-lb label{display:block;font-size:12px;font-weight:700;color:#55627f;margin:14px 0 5px}.am-lb input{width:100%;padding:12px;border:1px solid #cfd8ea;border-radius:10px;font:inherit}.am-lb .am-btn{width:100%;margin-top:18px;padding:13px}.am-err{color:#b42318;font-size:13px;min-height:18px;margin-top:10px}" +
+"@media(max-width:560px){.am-wrap{padding:14px 12px 50px}.am-hero{padding:18px}.am-hero h1{font-size:21px}.am-k .v{font-size:21px}}";
+  document.head.appendChild(s);
+}
+function root() { ambCss(); var r = document.getElementById("am-root"); if (!r) { r = document.createElement("div"); r.id = "am-root"; document.body.appendChild(r); document.body.style.overflow = "hidden"; } return r; }
+function closeAmb() { var r = document.getElementById("am-root"); if (r) r.remove(); document.body.style.overflow = ""; }
+var tries = 0, lock = 0;
+function showLogin(msg) {
+  root().innerHTML = '<div class="am-login"><div class="am-lb"><div class="am-mark" style="width:48px;height:48px;border-radius:13px;background:linear-gradient(135deg,#d4af37,#f0cf6a);display:grid;place-items:center;font-weight:900;font-size:24px">W</div><h2>Espace Ambassadeur</h2><div class="am-mu">WonGoPro · Programme Ambassadeurs</div>' +
+    '<label>Identifiant</label><input id="am-id" autocomplete="username" autocapitalize="off"><label>Mot de passe</label><input id="am-pw" type="password" autocomplete="current-password"><div class="am-err" id="am-er">' + E(msg || "") + '</div><button class="am-btn" id="am-go">Se connecter</button><p class="am-mu" style="text-align:center;margin-top:14px"><a href="#" id="am-x" style="color:#6b7893">Retour au site</a></p></div></div>';
+  var go_ = async function () {
+    var er = document.getElementById("am-er"); if (Date.now() < lock) { er.textContent = "Trop d'essais : patientez 30 s"; return; }
+    var id = document.getElementById("am-id").value.trim().toLowerCase(), pw = document.getElementById("am-pw").value; if (!id || !pw) { er.textContent = "Identifiant et mot de passe requis"; return; }
+    er.textContent = "Connexion…";
+    try {
+      var r = await sb().auth.signInWithPassword({ email: id.indexOf("@") > 0 ? id : id + "@wongopro.com", password: pw }); if (r.error) throw r.error;
+      var me = await sb().from("ambassadeurs").select("id,statut").eq("user_id", r.data.user.id).maybeSingle();
+      if (!me.data) { await sb().auth.signOut(); throw new Error("Ce compte n'est pas un compte ambassadeur"); }
+      if (me.data.statut === "desactive") { await sb().auth.signOut(); throw new Error("Compte désactivé. Contactez WonGoPro."); }
+      tries = 0; openDash();
+    } catch (e) { if (++tries >= 5) { lock = Date.now() + 30000; tries = 0; } er.textContent = /invalid|credentials/i.test(e.message || "") ? "Identifiant ou mot de passe incorrect" : (e.message || "Connexion impossible"); }
+  };
+  document.getElementById("am-go").onclick = go_; document.getElementById("am-pw").onkeydown = function (e) { if (e.key === "Enter") go_(); };
+  document.getElementById("am-x").onclick = function (e) { e.preventDefault(); closeAmb(); history.replaceState(null, "", location.pathname); };
+}
+async function openDash() {
+  root().innerHTML = '<div class="am-login"><div class="am-lb" style="text-align:center">Chargement de votre espace…</div></div>';
+  try {
+    var c = sb(), tb = must(await c.rpc("amb_tableau_bord")), res = await Promise.all([c.from("ambassadeur_affiliations").select("*").order("created_at", { ascending: false }), c.from("ambassadeur_commissions").select("*").order("date_paiement", { ascending: false })]);
+    res.forEach(function (r) { if (r.error) throw r.error; });
+    drawDash(tb, res[0].data, res[1].data);
+  } catch (e) { showLogin("Chargement impossible : " + (e.message || e)); }
+}
+function drawDash(tb, aff, com) {
+  var a = tb.ambassadeur, L = lien(a.code), fond = a.categorie === "fondateur", confSet = {};
+  com.forEach(function (x) { if (x.statut !== "annulee") confSet[x.etab_id] = 1; });
+  var mx = Math.max.apply(null, [1].concat(tb.serie.map(function (s) { return Number(s.montant); })));
+  var chart = tb.serie.length ? tb.serie.map(function (s) { return '<div class="am-bar"><span>' + Math.round(s.montant / 1000) + 'k</span><i style="height:' + Math.max(3, Math.round(Number(s.montant) / mx * 120)) + 'px"></i><span>' + ml(s.mois) + "</span></div>"; }).join("") : '<p class="am-mu">Aucune commission sur les 12 derniers mois.</p>';
+  var K = function (l, v, c) { return '<div class="am-k ' + (c || "") + '"><div class="l">' + l + '</div><div class="v">' + v + "</div></div>"; };
+  var affT = aff.map(function (x) { return "<tr><td>" + E(x.etab_nom || "Établissement") + "</td><td>" + fd(x.created_at) + "</td><td>" + (confSet[x.etab_id] ? '<span class="ax-b ok">Abonnement confirmé</span>' : '<span class="ax-b wa">En attente de souscription</span>') + "</td></tr>"; }).join("") || '<tr><td colspan="3" class="am-mu">Aucun établissement pour le moment. Partagez votre lien !</td></tr>';
+  var comT = com.map(function (x) {
+    var e = aff.filter(function (y) { return y.etab_id === x.etab_id; })[0];
+    return "<tr><td>" + fd(x.date_paiement) + "</td><td>" + E((e && e.etab_nom) || "Établissement") + "</td><td>" + E(x.formule || "") + '</td><td class="n">' + fm(x.montant_paye) + '</td><td class="n">' + x.taux + ' %</td><td class="n"><b>' + fm(x.montant_commission) + "</b></td><td>" + bCom(x.statut) + "</td></tr>";
+  }).join("") || '<tr><td colspan="7" class="am-mu">Aucune commission</td></tr>';
+  var prime = "";
+  if (fond) {
+    var P = tb.primes || [], cur = P[0];
+    prime = '<div class="am-card am-prime"><h3>★ Ma prime annuelle</h3><div class="am-mu">' + E(a.mention || "Ambassadeur Fondateur – Promotion fondatrice 2026") + " · taux individuel de " + tb.taux_prime + " % du bénéfice de référence</div>" +
+      (cur ? '<div class="am-pr"><div><small>Exercice concerné</small><b>' + cur.exercice + '</b></div><div><small>Taux individuel</small><b>' + cur.taux + ' %</b></div><div><small>Montant estimé</small><b>' + fm(cur.estime) + '</b></div><div><small>Montant validé</small><b>' + fm(cur.valide) + '</b></div><div><small>Montant payé</small><b>' + fm(cur.paye) + '</b></div><div><small>Statut</small>' + bPri(cur.statut) + "</div></div>" : '<p class="am-mu" style="margin-top:10px">Aucun exercice communiqué pour le moment (statut : en cours).</p>') +
+      '<p class="am-mu" style="margin-top:10px">Une estimation est indicative : la prime n\'est due qu\'une fois le bénéfice de référence validé, conformément à votre convention.</p>' +
+      (P.length > 1 ? '<div class="am-tw"><table><tr><th>Exercice</th><th class="n">Estimé</th><th class="n">Validé</th><th class="n">Payé</th><th>Statut</th></tr>' + P.slice(1).map(function (p) { return "<tr><td>" + p.exercice + '</td><td class="n">' + fm(p.estime) + '</td><td class="n">' + fm(p.valide) + '</td><td class="n">' + fm(p.paye) + "</td><td>" + bPri(p.statut) + "</td></tr>"; }).join("") + "</table></div>" : "") + "</div>";
+  }
+  var ban = a.statut === "suspendu" ? '<div class="am-ban"><b>Compte suspendu.</b> ' + E(a.statut_motif || "") + " Vos droits financiers acquis restent consultables.</div>" : "";
+  root().innerHTML = '<div class="am-top"><div class="am-brand"><div class="am-mark">W</div><div><b>WonGo<span>Pro</span></b><small>ESPACE AMBASSADEUR</small></div></div><div class="am-who"><span>' + E(a.prenom + " " + a.nom) + '</span><button id="am-rf">Actualiser</button><button id="am-lo">Déconnexion</button></div></div>' +
+    '<div class="am-wrap">' + ban + '<div class="am-hero"><h1>Bonjour, ' + E(a.prenom) + ' 👋</h1><p>' + E(CAT[a.categorie]) + " · commission de " + tb.taux + " % sur chaque abonnement effectivement payé</p>" + (fond ? '<span class="am-tag">Ambassadeur Fondateur – Promotion fondatrice 2026</span>' : "") +
+    '<div class="am-link"><small>MON LIEN PERSONNEL · ' + E(a.code) + '</small><div class="am-url">' + E(L) + '</div><div class="am-row"><button class="am-btn" id="am-cp">Copier le lien</button><button class="am-btn g" id="am-sh">Partager</button></div></div></div>' +
+    '<div class="am-kpis">' + K("Établissements affiliés", tb.affilies, "b") + K("Abonnements confirmés", tb.confirmes, "g") + K("En attente de souscription", tb.en_attente_souscription, "o") + K("Commissions générées", fm(tb.total)) + K("Commissions payées", fm(tb.paye), "g") + K("En attente de paiement", fm(tb.a_payer), "o") + K("Taux de commission", tb.taux + " %") + K("Statut du compte", '<span class="ax-b ' + (a.statut === "actif" ? "ok" : a.statut === "suspendu" ? "wa" : "ko") + '" style="font-size:14px">' + ST[a.statut] + "</span>") + "</div>" +
+    prime + '<div class="am-grid"><div class="am-card"><h3>Commissions des 12 derniers mois</h3><div class="am-ch">' + chart + '</div></div><div class="am-card"><h3>Mes établissements</h3><div class="am-tw"><table><tr><th>Établissement</th><th>Affilié le</th><th>Statut</th></tr>' + affT + "</table></div></div></div>" +
+    '<div class="am-card"><h3>Mes commissions</h3><div class="am-tw"><table><tr><th>Paiement</th><th>Établissement</th><th>Offre</th><th class="n">Montant payé</th><th class="n">Taux</th><th class="n">Commission</th><th>Statut</th></tr>' + comT + '</table></div><p class="am-mu" style="margin-top:10px">Une commission n\'est générée que lorsqu\'un abonnement est effectivement payé et confirmé. Un simple clic ou une inscription ne donne droit à aucune commission.</p></div></div>';
+  document.getElementById("am-cp").onclick = function () { copier(L); };
+  document.getElementById("am-sh").onclick = function () { if (navigator.share) navigator.share({ title: "WonGoPro", text: "Découvrez WonGoPro, la plateforme de gestion pour établissements scolaires.", url: L }).catch(function () { }); else copier(L); };
+  document.getElementById("am-rf").onclick = openDash;
+  document.getElementById("am-lo").onclick = async function () { try { await sb().auth.signOut(); } catch (e) { } closeAmb(); location.href = location.pathname; };
+}
+async function boot(n) {
+  n = n || 0; if (!sb()) { if (n < 40) { setTimeout(function () { boot(n + 1); }, 250); } else { root().innerHTML = '<div class="am-login"><div class="am-lb">Connexion indisponible.</div></div>'; } return; }
+  try {
+    var s = await sb().auth.getSession();
+    if (s.data && s.data.session) { var me = await sb().from("ambassadeurs").select("id,statut").eq("user_id", s.data.session.user.id).maybeSingle(); if (me.data && me.data.statut !== "desactive") { openDash(); return; } }
+  } catch (e) { }
+  showLogin();
+}
+function route() { var h = location.hash.toLowerCase(), q = new URLSearchParams(location.search); if (h === "#ambassadeur" || q.has("amb")) boot(); }
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", route); else route();
+window.addEventListener("hashchange", route);
+
+window.WGP_AMB = { attach: attach, onPaiement: onPaiement, onRecDel: onRecDel, reconcilier: reconcilier, refresh: refresh, go: go, nouveau: nouveau, modifier: modifier, mdp: mdp,
+  statut: statut, valider: valider, payer: payer, pf: pf, primeCalc: primeCalc, primeValider: primeValider, primePayer: primePayer, exDef: exDef, copy: copier,
+  ck: function (id, on) { if (on) AX.ck[id] = 1; else delete AX.ck[id]; redraw(); }, ex: function (e) { AX.ex = e; AX.pb = ""; AX.pdef = false; redraw(); } };
+})();
