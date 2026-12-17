@@ -456,7 +456,7 @@ input{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radiu
 .sim{display:grid;grid-template-columns:1.3fr 1fr;gap:22px;padding:26px 28px;border-radius:22px;background:linear-gradient(135deg,rgba(79,191,139,.08),rgba(255,255,255,.015));border:1px solid rgba(79,191,139,.22);box-shadow:0 30px 70px rgba(0,0,0,.55)}.sim .mu{margin:6px 0 20px;line-height:1.6}.lb{display:flex;justify-content:space-between;font-size:11.5px;font-weight:600;color:var(--muted);margin-bottom:10px}.lb b{color:var(--gold)}
 input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:6px;padding:0;border:0;border-radius:4px;background:linear-gradient(90deg,var(--gold2),var(--champ));margin-bottom:18px;cursor:pointer}input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:var(--champ);border:3px solid var(--ink)}
 .tabs{display:flex;gap:8px;flex-wrap:wrap}.tab{flex:1;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--muted);font:600 12px 'DM Sans',sans-serif;cursor:pointer}.tab.on{border-color:rgba(79,191,139,.6);background:rgba(79,191,139,.12);color:var(--gold)}
-.res{display:flex;flex-direction:column;justify-content:center;text-align:center;padding:20px;border-radius:18px;background:rgba(5,8,16,.55);border:1px solid var(--line)}.big{font-family:'Fraunces',serif;font-size:38px;color:var(--champ);margin:10px 0 6px}
+.res{display:flex;flex-direction:column;justify-content:center;text-align:center;padding:20px;border-radius:18px;background:rgba(5,8,16,.55);border:1px solid var(--line)}.big{font-family:'Fraunces',Georgia,serif;font-weight:500;font-size:38px;line-height:1.1;letter-spacing:-1px;color:var(--champ);margin:10px 0 6px}.big small{font-family:'DM Sans',sans-serif;font-size:14px;font-weight:600;letter-spacing:0;color:var(--gold);margin-left:6px}
 .sub{margin-top:8px;font-size:11px;color:var(--muted)}.pill{align-self:flex-start;font-size:10.5px;font-weight:600;color:var(--muted);padding:5px 11px;border-radius:99px;border:1px solid var(--line)}
 @media(max-width:1080px){.kpi{grid-template-columns:repeat(2,1fr)}.grid,.sim{grid-template-columns:1fr}}
 @media(max-width:760px){.top{padding:12px 20px}.wrap{padding:28px 20px 70px}h2{font-size:26px}.dw{flex-direction:column}input{width:100%}}
@@ -509,7 +509,7 @@ function drawDash(tb, aff, com) {
   var prix = function (k) { return Number((tf[k] && tf[k].annuel) || ((window.WGP_TARIF_DEFAUT || {})[k] || {}).annuel || 0); };
   var com1 = function (k, n) { return nb(Math.round(prix(k) * n * tb.taux / 100)) + " FCFA"; };
   var sim = function () {
-    var n = Number($("nbr").value); $("nbv").textContent = n; $("sim").textContent = com1(offre, n); $("ex").textContent = com1("premium", 10) + " par an";
+    var n = Number($("nbr").value); $("nbv").textContent = n; $("sim").innerHTML = com1(offre, n).replace(" FCFA", "<small>FCFA</small>"); $("ex").textContent = com1("premium", 10) + " par an";
     $("tabs").innerHTML = Object.keys(noms).map(function (k) { return '<button class="tab' + (k === offre ? " on" : "") + '" data-k="' + k + '">' + noms[k] + " · " + nb(prix(k)) + " FCFA/an</button>"; }).join("");
   };
   $("nbr").oninput = sim;
