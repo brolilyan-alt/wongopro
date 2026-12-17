@@ -292,8 +292,11 @@ function nouveau() {
 }
 function modifier(id) {
   var a = A(id);
-  modal("Modifier les informations", '<label>Prénom</label><input name="prenom" value="' + E(a.prenom) + '"><label>Nom</label><input name="nom" value="' + E(a.nom) + '"><label>Téléphone</label><input name="tel" value="' + E(a.telephone || "") + '"><p class="ax-note">L\'identifiant, le code d\'affiliation et la catégorie ne sont pas modifiables.</p>', "Enregistrer", async function (m) {
-    must(await sb().rpc("amb_modifier", { p_id: id, p_nom: val(m, "nom"), p_prenom: val(m, "prenom"), p_email: a.email || null, p_tel: val(m, "tel") })); refresh();
+  var fen = modal("Modifier les informations", '<label>Prénom</label><input name="prenom" value="' + E(a.prenom) + '"><label>Nom</label><input name="nom" value="' + E(a.nom) + '"><label>Téléphone</label><input name="tel" value="' + E(a.telephone || "") + '"><label>Nouvelle photo (facultatif)</label><input name="photo" type="file" accept="image/*"><p class="ax-note">L\'identifiant, le code d\'affiliation et la catégorie ne sont pas modifiables.</p>', "Enregistrer", async function (m) {
+    must(await sb().rpc("amb_modifier", { p_id: id, p_nom: val(m, "nom"), p_prenom: val(m, "prenom"), p_email: a.email || null, p_tel: val(m, "tel") }));
+    var f = m.querySelector('[name="photo"]').files[0];
+    if (f) must(await sb().rpc("amb_photo", { p_id: id, p_photo: await reduire(f).catch(function () { throw new Error("Image illisible : choisissez une photo JPG ou PNG"); }) }));
+    refresh();
   });
 }
 function mdp(id) {
@@ -365,8 +368,9 @@ function root() { ambCss(); var r = document.getElementById("am-root"); if (!r) 
 function closeAmb() { var r = document.getElementById("am-root"); if (r) r.remove(); document.body.style.overflow = ""; }
 var tries = 0, lock = 0;
 function showLogin(msg) {
-  root().innerHTML = '<div class="am-login"><div class="am-lb"><div class="am-mark" style="width:48px;height:48px;border-radius:13px;background:linear-gradient(135deg,#2A8F66,#6FD3A3);display:grid;place-items:center;font-weight:900;font-size:24px">W</div><h2>Espace Ambassadeur</h2><div class="am-mu">WonGoPro · Programme Ambassadeurs</div>' +
+  root().innerHTML = '<div class="am-login"><div class="am-lb"><div data-logo class="am-mark" style="width:48px;height:48px;border-radius:13px;background:linear-gradient(135deg,#2A8F66,#6FD3A3);display:grid;place-items:center;font-weight:900;font-size:24px">W</div><h2>Espace Ambassadeur</h2><div class="am-mu">WonGoPro · Programme Ambassadeurs</div>' +
     '<label>Identifiant</label><input id="am-id" autocomplete="username" autocapitalize="off"><label>Mot de passe</label><input id="am-pw" type="password" autocomplete="current-password"><div class="am-err" id="am-er">' + E(msg || "") + '</div><button class="am-btn" id="am-go">Se connecter</button><p class="am-mu" style="text-align:center;margin-top:14px"><a href="#" id="am-x" style="color:#6b7893">Retour au site</a></p></div></div>';
+  logo(root().querySelector("[data-logo]"));
   var go_ = async function () {
     var er = document.getElementById("am-er"); if (Date.now() < lock) { er.textContent = "Trop d'essais : patientez 30 s"; return; }
     var id = document.getElementById("am-id").value.trim().toLowerCase(), pw = document.getElementById("am-pw").value; if (!id || !pw) { er.textContent = "Identifiant et mot de passe requis"; return; }
@@ -434,7 +438,7 @@ var NX_CSS = `:host{display:block;min-height:100%}*{box-sizing:border-box;margin
 .nx{--ink:#050810;--line:rgba(255,255,255,.07);--line2:rgba(255,255,255,.12);--gold:#4FBF8B;--gold2:#2A8F66;--champ:#CDEFDD;--muted:#7C86A2;min-height:100vh;background:radial-gradient(900px 520px at 90% -10%,rgba(79,191,139,.08),transparent 60%),radial-gradient(700px 400px at -5% 15%,rgba(125,211,252,.05),transparent 60%),var(--ink);color:#EEF1F8;font-family:'DM Sans',sans-serif;line-height:normal;-webkit-font-smoothing:antialiased}
 h1,h2,h3,.f,.value,.n{font-family:'Fraunces',serif;color:inherit}
 .top{position:sticky;top:0;z-index:60;display:flex;justify-content:space-between;align-items:center;padding:16px 48px;background:rgba(5,8,16,.72);backdrop-filter:blur(20px);border-bottom:1px solid var(--line)}
-.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.mark{width:38px;height:38px;border-radius:11px;background:linear-gradient(150deg,var(--champ),var(--gold2));display:grid;place-items:center;color:#0A0E1A;font-weight:600;font-size:19px}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.mark{width:52px;height:52px;border-radius:13px;background:#0A0F1E no-repeat 50% 3%/145%;border:1px solid rgba(79,191,139,.35)}
 h1{font-size:18px}.brand span{display:block;font-size:9.5px;letter-spacing:2.4px;color:var(--muted);font-weight:600}
 .ib{width:36px;height:36px;display:grid;place-items:center;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--muted);cursor:pointer}.ib:hover{color:var(--gold);border-color:rgba(79,191,139,.4)}.ib.danger:hover{color:#FDA4AF}
 .ib svg,.btn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.spin svg{animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
@@ -493,7 +497,7 @@ function drawDash(tb, aff, com) {
   if (!document.getElementById("nx-font")) { var f = document.createElement("link"); f.id = "nx-font"; f.rel = "stylesheet"; f.href = "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=JetBrains+Mono:wght@500&display=swap"; document.head.appendChild(f); }
   var host = document.createElement("div"); root().innerHTML = ""; root().appendChild(host);
   var S = host.attachShadow({ mode: "open" }), $ = function (id) { return S.getElementById(id); };
-  S.innerHTML = '<style>' + NX_CSS + '</style><div class="nx"><header class="top"><div class="row brand"><div class="mark f">W</div><div><h1>WonGoPro</h1><span>ESPACE AMBASSADEUR</span></div></div><div class="row">' +
+  S.innerHTML = '<style>' + NX_CSS + '</style><div class="nx"><header class="top"><div class="row brand"><div class="mark"></div><div><h1>WonGoPro</h1><span>ESPACE AMBASSADEUR</span></div></div><div class="row">' +
     '<button class="ib" id="mp" title="Mot de passe">' + ic("M5 11h14v11H5zM7 11V7a5 5 0 0 1 10 0v4") + '</button><button class="ib" id="rf" title="Actualiser">' + ic("M23 4v6h-6M20.49 15a9 9 0 1 1-2.12-9.36L23 10") + '</button><button class="ib danger" id="lo" title="Déconnexion">' + ic("M9 21H5V3h4M16 17l5-5-5-5M21 12H9") + '</button></div></header><main class="wrap">' +
     (a.statut === "suspendu" ? '<div class="wallet"><div><b>Compte suspendu.</b> ' + E(a.statut_motif || "") + ' Vos droits acquis restent consultables.</div></div>' : "") +
     '<div class="ban"><span style="font-size:20px">💡</span><div><b>Chaque établissement que vous inscrivez aujourd’hui devient un revenu pour demain.</b> Avec 10 établissements Premium, vous pouvez percevoir jusqu’à <b id="ex"></b>, à chaque abonnement reconduit et payé.</div></div>' +
@@ -516,6 +520,7 @@ function drawDash(tb, aff, com) {
   $("tabs").onclick = function (e) { var k = e.target.getAttribute("data-k"); if (k) { offre = k; sim(); } };
   sim();
   sb().from("plateforme_config").select("tarifs").eq("id", 1).maybeSingle().then(function (r) { if (r.data && r.data.tarifs) { tf = r.data.tarifs; sim(); } });
+  logo(S.querySelector(".mark"));
   $("cp").onclick = function () { copier(L); };
   $("sh").onclick = function () { if (navigator.share) navigator.share({ title: "WonGoPro", text: "Rejoignez WonGoPro via mon lien personnel :", url: L }).catch(function () { }); else copier(L); };
   $("q").oninput = function () { var v = this.value.toLowerCase(); S.querySelectorAll("[data-r]").forEach(function (r) { r.style.display = r.cells[0].textContent.toLowerCase().indexOf(v) < 0 ? "none" : ""; }); };
@@ -523,6 +528,7 @@ function drawDash(tb, aff, com) {
   $("rf").onclick = async function () { this.classList.add("spin"); await openDash(); };
   $("lo").onclick = async function () { try { await sb().auth.signOut(); } catch (e) { } closeAmb(); location.href = location.pathname; };
 }
+function logo(el) { if (el && typeof WGP_LOGO !== "undefined") { el.textContent = ""; el.style.background = "#0A0F1E url(" + WGP_LOGO + ") no-repeat 50% 3%/145%"; } }
 async function boot(n) {
   n = n || 0; if (!sb()) { if (n < 40) { setTimeout(function () { boot(n + 1); }, 250); } else { root().innerHTML = '<div class="am-login"><div class="am-lb">Connexion indisponible.</div></div>'; } return; }
   try {
