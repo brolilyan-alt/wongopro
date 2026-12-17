@@ -451,7 +451,13 @@ h2{font-size:32px;font-weight:500}h2 em{font-style:italic;color:var(--champ)}.me
 .dw{display:flex;align-items:center;gap:22px}.donut{position:relative;width:132px;height:132px;flex-shrink:0}.donut svg{transform:rotate(-90deg)}.donut circle{fill:none;stroke-width:12}.ctr{position:absolute;inset:0;display:grid;place-content:center;text-align:center}.n{font-size:22px;color:var(--champ)}.li{display:flex;justify-content:space-between;font-size:12.5px;margin:12px 0}.dl{flex:1;width:100%}
 input{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:10px;padding:9px 13px;color:#EEF1F8;font-size:12.5px;outline:none;width:220px}
 .tw{overflow-x:auto}table{width:100%;border-collapse:collapse}th{text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:1.3px;color:var(--muted);padding:0 10px 14px;border-bottom:1px solid var(--line)}td{padding:16px 10px;font-size:13px;border-bottom:1px solid rgba(255,255,255,.045)}.empty{text-align:center;color:var(--muted);line-height:1.8;padding:42px 10px}
-@media(max-width:1080px){.kpi{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}}
+.ban{display:flex;gap:14px;align-items:center;padding:16px 22px;border-radius:16px;background:linear-gradient(135deg,rgba(232,195,106,.12),rgba(232,195,106,.03));border:1px solid rgba(232,195,106,.3);font-size:13px;line-height:1.6;color:var(--champ)}.ban b{color:var(--gold)}
+.sim{display:grid;grid-template-columns:1.3fr 1fr;gap:22px;padding:26px 28px;border-radius:22px;background:linear-gradient(135deg,rgba(232,195,106,.08),rgba(255,255,255,.015));border:1px solid rgba(232,195,106,.22);box-shadow:0 30px 70px rgba(0,0,0,.55)}.sim .mu{margin:6px 0 20px;line-height:1.6}.lb{display:flex;justify-content:space-between;font-size:11.5px;font-weight:600;color:var(--muted);margin-bottom:10px}.lb b{color:var(--gold)}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:6px;padding:0;border:0;border-radius:4px;background:linear-gradient(90deg,var(--gold2),var(--champ));margin-bottom:18px;cursor:pointer}input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:var(--champ);border:3px solid var(--ink)}
+.tabs{display:flex;gap:8px;flex-wrap:wrap}.tab{flex:1;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--muted);font:600 12px 'DM Sans',sans-serif;cursor:pointer}.tab.on{border-color:rgba(232,195,106,.6);background:rgba(232,195,106,.12);color:var(--gold)}
+.res{display:flex;flex-direction:column;justify-content:center;text-align:center;padding:20px;border-radius:18px;background:rgba(5,8,16,.55);border:1px solid var(--line)}.big{font-family:'Fraunces',serif;font-size:38px;color:var(--champ);margin:10px 0 6px}
+.sub{margin-top:8px;font-size:11px;color:var(--muted)}.pill{align-self:flex-start;font-size:10.5px;font-weight:600;color:var(--muted);padding:5px 11px;border-radius:99px;border:1px solid var(--line)}
+@media(max-width:1080px){.kpi{grid-template-columns:repeat(2,1fr)}.grid,.sim{grid-template-columns:1fr}}
 @media(max-width:760px){.top{padding:12px 20px}.wrap{padding:28px 20px 70px}h2{font-size:26px}.dw{flex-direction:column}input{width:100%}}
 @media(max-width:500px){.kpi{grid-template-columns:1fr}}`;
 
@@ -461,7 +467,7 @@ function drawDash(tb, aff, com) {
   var nom = function (id) { var e = aff.filter(function (y) { return y.etab_id === id; })[0]; return (e && e.etab_nom) || "Établissement"; };
   var ic = function (d) { return '<svg viewBox="0 0 24 24"><path d="' + d + '"/></svg>'; };
   var nb = function (v) { return Number(v || 0).toLocaleString("fr-FR"); };
-  var kpi = function (c, l, v) { return '<div><div class="lab"><i style="background:' + c + '"></i>' + l + '</div><div class="value">' + v + '</div></div>'; };
+  var kpi = function (c, l, v, sous) { return '<div><div class="lab"><i style="background:' + c + '"></i>' + l + '</div><div class="value">' + v + '</div><div class="sub">' + sous + '</div></div>'; };
   var pt = [], d = new Date(), mois = ["Jan","Fév","Mar","Avr","Mai","Jun","Jul","Aoû","Sep","Oct","Nov","Déc"];
   for (var i = 11; i >= 0; i--) {
     var m = new Date(d.getFullYear(), d.getMonth() - i, 1), k = m.getFullYear() + "-" + ("0" + (m.getMonth() + 1)).slice(-2);
@@ -489,12 +495,26 @@ function drawDash(tb, aff, com) {
   S.innerHTML = '<style>' + NX_CSS + '</style><div class="nx"><header class="top"><div class="row brand"><div class="mark f">W</div><div><h1>WonGoPro</h1><span>ESPACE AMBASSADEUR</span></div></div><div class="row">' +
     '<button class="ib" id="mp" title="Mot de passe">' + ic("M5 11h14v11H5zM7 11V7a5 5 0 0 1 10 0v4") + '</button><button class="ib" id="rf" title="Actualiser">' + ic("M23 4v6h-6M20.49 15a9 9 0 1 1-2.12-9.36L23 10") + '</button><button class="ib danger" id="lo" title="Déconnexion">' + ic("M9 21H5V3h4M16 17l5-5-5-5M21 12H9") + '</button></div></header><main class="wrap">' +
     (a.statut === "suspendu" ? '<div class="wallet"><div><b>Compte suspendu.</b> ' + E(a.statut_motif || "") + ' Vos droits acquis restent consultables.</div></div>' : "") +
+    '<div class="ban"><span style="font-size:20px">💡</span><div><b>Chaque établissement que vous inscrivez aujourd’hui devient un revenu pour demain.</b> Avec 10 établissements Premium, vous pouvez percevoir jusqu’à <b id="ex"></b>, à chaque abonnement reconduit et payé.</div></div>' +
     '<section class="hero"><div class="av"><div class="ring"></div><div class="ph f">' + photo + '</div><div class="dot" style="background:' + (a.statut === "actif" ? "#5EEAD4" : "#FBBF24") + '" title="Compte ' + E(ST[a.statut]) + '"></div></div><h2>' + E(a.nom) + ' <em>' + E(a.prenom) + '</em></h2><div class="row meta"><span class="tier">★ ' + E(CAT[a.categorie]) + '</span><span class="code">' + E(a.code) + '</span><span>Commission ' + tb.taux + ' %</span></div></section>' +
     '<section class="wallet"><div><div class="tag">MON LIEN PERSONNEL</div><div class="url">' + E(L) + '</div><div class="mu">Partagez ce lien pour parrainer de nouveaux établissements</div></div><div class="row"><button class="btn g" id="cp">Copier le lien</button><button class="btn" id="sh">Partager</button></div></section>' +
-    '<section class="kpi">' + kpi("#7DD3FC", "Établissements affiliés", tb.affilies) + kpi("#5EEAD4", "Abonnements confirmés", tb.confirmes) + kpi("#E8C36A", "Commissions générées", nb(tb.total) + '<small>FCFA</small>') + kpi("#FBBF24", "En attente de paiement", nb(tb.a_payer) + '<small>FCFA</small>') + '</section>' +
-    '<section class="grid">' + panel("Évolution des commissions", "Performance mensuelle sur les 12 derniers mois", '<svg class="chart" viewBox="0 0 760 280" preserveAspectRatio="none">' + svg + '</svg>') +
+    '<section class="sim"><div><h3>Simulateur de revenus annuels</h3><div class="mu">Ajustez le nombre d’établissements parrainés et choisissez l’offre pour estimer votre commission récurrente.</div><div class="lb">Nombre d’établissements <b id="nbv">10</b></div><input type="range" id="nbr" min="1" max="50" value="10"><div class="lb">Offre souscrite par vos filleuls</div><div class="tabs" id="tabs"></div></div><div class="res"><div class="lab">COMMISSION ANNUELLE ESTIMÉE</div><div class="big" id="sim"></div><div class="mu">Commission de ' + tb.taux + ' % sur chaque abonnement payé. Estimation non garantie.</div></div></section>' +
+    '<section class="kpi">' + kpi("#7DD3FC", "Établissements affiliés", tb.affilies, tb.affilies ? "Via votre lien" : "Aucun parrainage pour l’instant") + kpi("#5EEAD4", "Abonnements confirmés", tb.confirmes, "Paiements validés") + kpi("#E8C36A", "Commissions générées", nb(tb.total) + '<small>FCFA</small>', "Total cumulé") + kpi("#FBBF24", "En attente de paiement", nb(tb.a_payer) + '<small>FCFA</small>', "À recevoir") + '</section>' +
+    '<section class="grid">' + panel("Évolution des commissions", "Performance mensuelle sur les 12 derniers mois", '<svg class="chart" viewBox="0 0 760 280" preserveAspectRatio="none">' + svg + '</svg><div class="mu">■ Commissions mensuelles (FCFA)</div>', '<span class="pill">12 mois</span>') +
     panel("Répartition du réseau", "Statut des établissements affiliés", '<div class="dw"><div class="donut"><svg width="132" height="132"><circle cx="66" cy="66" r="52" stroke="rgba(255,255,255,.06)"/><circle cx="66" cy="66" r="52" stroke="#5EEAD4" stroke-dasharray="' + (326.7 * ratio) + ' 326.7"/></svg><div class="ctr"><div class="n">' + tb.affilies + '</div><div class="mu">TOTAL</div></div></div><div class="dl">' + li("#5EEAD4", "Confirmés", tb.confirmes) + li("#FBBF24", "En attente", tb.en_attente_souscription) + li("#7DD3FC", "Affiliés", tb.affilies) + '</div></div>') + '</section>' +
     panel("Mes établissements", "Liste des établissements parrainés via votre lien", table(["Établissement", "Affilié le", "Statut", "Commission"], rows), '<input id="q" placeholder="🔍 Rechercher un établissement...">') + suite + '</main></div>';
+  /* Simulateur : tarifs annuels officiels de la plateforme */
+  var tf = {}, offre = "basic", noms = { basic: "Basic", moyen: "Moyen", premium: "Premium" };
+  var prix = function (k) { return Number((tf[k] && tf[k].annuel) || ((window.WGP_TARIF_DEFAUT || {})[k] || {}).annuel || 0); };
+  var com1 = function (k, n) { return nb(Math.round(prix(k) * n * tb.taux / 100)) + " FCFA"; };
+  var sim = function () {
+    var n = Number($("nbr").value); $("nbv").textContent = n; $("sim").textContent = com1(offre, n); $("ex").textContent = com1("premium", 10) + " par an";
+    $("tabs").innerHTML = Object.keys(noms).map(function (k) { return '<button class="tab' + (k === offre ? " on" : "") + '" data-k="' + k + '">' + noms[k] + " · " + nb(prix(k)) + " FCFA/an</button>"; }).join("");
+  };
+  $("nbr").oninput = sim;
+  $("tabs").onclick = function (e) { var k = e.target.getAttribute("data-k"); if (k) { offre = k; sim(); } };
+  sim();
+  sb().from("plateforme_config").select("tarifs").eq("id", 1).maybeSingle().then(function (r) { if (r.data && r.data.tarifs) { tf = r.data.tarifs; sim(); } });
   $("cp").onclick = function () { copier(L); };
   $("sh").onclick = function () { if (navigator.share) navigator.share({ title: "WonGoPro", text: "Rejoignez WonGoPro via mon lien personnel :", url: L }).catch(function () { }); else copier(L); };
   $("q").oninput = function () { var v = this.value.toLowerCase(); S.querySelectorAll("[data-r]").forEach(function (r) { r.style.display = r.cells[0].textContent.toLowerCase().indexOf(v) < 0 ? "none" : ""; }); };
