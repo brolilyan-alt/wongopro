@@ -4528,13 +4528,15 @@ const ptOK=()=>role==="sg"||role==="direction",
 function ptSched(tid,date){const d=ptDay(date),o=[];if(!(d<ND))return o;
  /* Le JOUR, la CLASSE et la matière viennent de l'emploi du temps ; le créneau horaire et le nombre de périodes sont ignorés.
     Heures prévues par séance = heures accordées (Personnel) réparties sur les séances (jour · classe · matière) de la semaine. */
- const sub=dd=>{const r=[];CL.forEach(c=>{const day=EDT[c]&&EDT[c][dd];if(!day)return;const m={};day.forEach(x=>{if(x&&ASG[c]&&ASG[c][x]===tid)m[x]=1});Object.keys(m).forEach(k=>r.push({cl:c,mat:k}))});return r};
+ const sub=dd=>{const r=[],seen={};CL.forEach(c=>{const day=EDT[c]&&EDT[c][dd];if(!day)return;const m={};day.forEach(x=>{if(x&&ASG[c]&&ASG[c][x]===tid)m[x]=1});Object.keys(m).forEach(k=>{const P=grpPrimary(c),key=P+"|"+k;if(seen[key])return;seen[key]=1;r.push({cl:P,mat:k})})});return r};
  const jour=sub(d);if(!jour.length)return o;
  let n=0;for(let i=0;i<ND;i++)n+=sub(i).length;
  const Q=TQ[tid]||NORM_H,h=Math.max(0.5,Math.round(Q/Math.max(n,1)*2)/2);
  jour.forEach(s=>o.push({cl:s.cl,mat:s.mat,h}));return o}
-const ptMats=tid=>{const o=[];CL.forEach(c=>Object.keys(ASG[c]||{}).forEach(m=>{if(ASG[c][m]===tid)o.push([c,m])}));return o};
+const ptCl=c=>{const g=grpOf(c),n=g?g.classes.filter(x=>CL.includes(x)).length:0;return n>1?grpLabel(g.classes):c};
+const ptMats=tid=>{const o=[],seen={};CL.forEach(c=>Object.keys(ASG[c]||{}).forEach(m=>{if(ASG[c][m]!==tid)return;const P=grpPrimary(c),k=P+"|"+m;if(seen[k])return;seen[k]=1;o.push([P,m])}));return o};
 const ptLocked=(tid,date)=>finVacMode()==="pointe"&&!!((FOND.vacPay||{})[String(date).slice(0,7)]||{})[tid];
+const PT_MAX=12; /* plafond de saisie par séance : l'enseignant peut faire plus que l'emploi du temps */
 let PT_ROWS=[];
 const ptG=()=>{const g=sel.pg=sel.pg||{};if(!g.d)g.d=today();const T=ptTch();if(!T.some(t=>t[0]===g.t))g.t=T[0]?T[0][0]:"";return g};
 function ptgSet(k,v){const g=ptG();
@@ -4550,11 +4552,11 @@ function ptgSave(tid,date,cl,mat,hv,obs,max){
  if(PTG.some(x=>x.tid===tid&&x.date===date&&x.cl===cl&&x.mat===mat)){toast("Ce cours est déjà pointé : annulez-le d'abord pour le corriger");return false}
  PTG.push({id:"PT"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),tid,date,cl,mat,h,obs:clean(obs),by:who(),ts:new Date().toLocaleString("fr-FR")});
  log("Pointage enseignant",tname(tid)+" · "+cl+" "+mat+" · "+h+" h · "+date);Store.save();
- toast("✔ "+tname(tid)+" pointé : "+ptHs(h)+" en "+cl);return true}
-function ptgAdd(i){const r=PT_ROWS[i],g=ptG();if(!r)return;if(ptgSave(g.t,g.d,r.cl,r.mat,$("ph_"+i).value,$("po_"+i).value,r.h))draw()}
+ toast("✔ "+tname(tid)+" pointé : "+ptHs(h)+" en "+ptCl(cl));return true}
+function ptgAdd(i){const r=PT_ROWS[i],g=ptG();if(!r)return;if(ptgSave(g.t,g.d,r.cl,r.mat,$("ph_"+i).value,$("po_"+i).value,PT_MAX))draw()}
 function ptgAddM(){const g=ptG(),v=($("pm_c")||{}).value||"",p=v.split("|");
  if(!p[0]||!p[1]){toast("Choisissez la classe et la matière");return}
- if(ptgSave(g.t,g.d,p[0],p[1],$("pm_h").value,$("pm_o").value,8))draw()}
+ if(ptgSave(g.t,g.d,p[0],p[1],$("pm_h").value,$("pm_o").value,PT_MAX))draw()}
 function ptgDel(id){const x=PTG.find(z=>z.id===id);if(!x||!ptOK())return;
  if(role==="sg"&&x.date!==today()){toast("Seule la direction peut annuler un pointage d'un jour passé");return}
  if(ptLocked(x.tid,x.date)){toast("Vacation de ce mois déjà payée : annulez d'abord son paiement dans Finances › Vacations");return}
@@ -4563,65 +4565,65 @@ function ptgDel(id){const x=PTG.find(z=>z.id===id);if(!x||!ptOK())return;
 function ptgCsv(){const ym=sel.pm||today().slice(0,7);
  const L=PTG.filter(x=>x.date.slice(0,7)===ym).sort((a,b)=>a.date.localeCompare(b.date)||tname(a.tid).localeCompare(tname(b.tid),"fr"));
  log("Export","pointage enseignants "+ym);
- dl("pointage-enseignants-"+ym+".csv",toCSV([["Date","Enseignant","Classe","Matière","Heures effectuées","Observation","Pointé par"]].concat(L.map(x=>[ptFmt(x.date),tname(x.tid),x.cl,x.mat,String(x.h).replace(".",","),x.obs||"",x.by]))))}
+ dl("pointage-enseignants-"+ym+".csv",toCSV([["Date","Enseignant","Classe","Matière","Heures effectuées","Observation","Pointé par"]].concat(L.map(x=>[ptFmt(x.date),tname(x.tid),ptCl(x.cl),x.mat,String(x.h).replace(".",","),x.obs||"",x.by]))))}
 VIEWS.ptg=function(){const g=ptG(),ed=ptOK(),T=ptTch(),ym=sel.pm||(sel.pm=today().slice(0,7));
- const done=(t,s)=>PTG.some(x=>x.tid===t&&x.date===g.d&&x.cl===s.cl&&x.mat===s.mat);
+ const done=(t,s)=>PTG.some(x=>x.tid===t&&x.date===g.d&&grpPrimary(x.cl)===grpPrimary(s.cl)&&x.mat===s.mat);
  const todo=T.filter(t=>ptSched(t[0],g.d).some(s=>!done(t[0],s)));
  let h=`<div class="card noprint"><div class="grid"><label class="mu">Date du cours<br><input type="date" value="${g.d}" max="${today()}" ${role==="sg"?"disabled":""} onchange="ptgSet('d',this.value)"></label>`+
  (ed?`<label class="mu">Enseignant<br><select onchange="ptgSet('t',this.value)">${T.map(t=>`<option value="${t[0]}" ${t[0]===g.t?"selected":""}>${t[1]} (${t[2]})</option>`).join("")}</select></label>`:"")+`</div>`+
  `<p class="mu">1 heure = 1 séance de l'emploi du temps. Saisissez <b>0</b> si l'enseignant n'a pas fait son cours (absence).${role==="sg"?" Le secrétaire pointe la journée en cours.":""}</p>`+
  (todo.length?`<p><b>Enseignants dont des cours ne sont pas encore pointés (${ptFmt(g.d)}) :</b><br>${todo.map(t=>ed?`<button class="btn g" style="margin:3px" onclick="ptgSet('t','${t[0]}')">${t[1]}</button>`:`<span class="tag off1" style="margin:3px">${t[1]}</span>`).join("")}</p>`:`<p class="good">✔ Tous les cours prévus ce jour sont pointés.</p>`)+`</div>`;
  if(ed){PT_ROWS=ptSched(g.t,g.d);
-  const rows=PT_ROWS.map((s,i)=>{const p=PTG.find(x=>x.tid===g.t&&x.date===g.d&&x.cl===s.cl&&x.mat===s.mat);
-   return`<tr><td>${s.cl}</td><td>${s.mat}</td><td style="text-align:center">${s.h} h</td>`+(p?`<td colspan="2"><span class="tag on1">✔ pointé : ${ptHs(p.h)}</span>${p.obs?` <span class="mu">${p.obs}</span>`:""}</td><td><button class="btn g" onclick="ptgDel('${p.id}')">Annuler</button></td>`:`<td><input class="n" type="number" id="ph_${i}" min="0" max="${s.h}" step="0.5" value="${s.h}" style="width:70px"></td><td><input id="po_${i}" placeholder="Observation (facultatif)"></td><td><button class="btn" onclick="ptgAdd(${i})">✅ Pointer</button></td>`)+`</tr>`}).join("");
+  const rows=PT_ROWS.map((s,i)=>{const p=PTG.find(x=>x.tid===g.t&&x.date===g.d&&grpPrimary(x.cl)===grpPrimary(s.cl)&&x.mat===s.mat);
+   return`<tr><td>${ptCl(s.cl)}</td><td>${s.mat}</td><td style="text-align:center">${s.h} h</td>`+(p?`<td colspan="2"><span class="tag on1">✔ pointé : ${ptHs(p.h)}</span>${p.obs?` <span class="mu">${p.obs}</span>`:""}</td><td><button class="btn g" onclick="ptgDel('${p.id}')">Annuler</button></td>`:`<td><input class="n" type="number" id="ph_${i}" min="0" max="${PT_MAX}" step="0.5" value="${s.h}" style="width:70px"></td><td><input id="po_${i}" placeholder="Observation (facultatif)"></td><td><button class="btn" onclick="ptgAdd(${i})">✅ Pointer</button></td>`)+`</tr>`}).join("");
   const mm=ptMats(g.t);
   h+=`<div class="card"><h3>Pointer : ${tname(g.t)} · ${ptFmt(g.d)}</h3>`+
   (PT_ROWS.length?`<div class="tw"><table><tr><th>Classe</th><th>Matière</th><th>Prévu</th><th>Heures effectuées</th><th>Observation</th><th></th></tr>${rows}</table></div>`:`<p class="mu">Aucun cours prévu pour cet enseignant ce jour-là dans l'emploi du temps.</p>`)+
   `<details style="margin-top:10px"><summary>Autre cours (rattrapage ou hors emploi du temps)</summary>`+
-  (mm.length?`<div class="grid" style="margin-top:8px"><label class="mu">Classe · matière<br><select id="pm_c">${mm.map(([c,m])=>`<option value="${c}|${m}">${c} · ${m}</option>`).join("")}</select></label><label class="mu">Heures effectuées<br><input class="n" type="number" id="pm_h" min="0" max="8" step="0.5" value="1" style="width:70px"></label><label class="mu">Observation<br><input id="pm_o" placeholder="ex. rattrapage"></label></div><p><button class="btn" onclick="ptgAddM()">✅ Pointer</button></p>`:`<p class="mu">Aucune classe affectée à cet enseignant.</p>`)+`</details></div>`}
+  (mm.length?`<div class="grid" style="margin-top:8px"><label class="mu">Classe · matière<br><select id="pm_c">${mm.map(([c,m])=>`<option value="${c}|${m}">${ptCl(c)} · ${m}</option>`).join("")}</select></label><label class="mu">Heures effectuées<br><input class="n" type="number" id="pm_h" min="0" max="${PT_MAX}" step="0.5" value="1" style="width:70px"></label><label class="mu">Observation<br><input id="pm_o" placeholder="ex. rattrapage"></label></div><p><button class="btn" onclick="ptgAddM()">✅ Pointer</button></p>`:`<p class="mu">Aucune classe affectée à cet enseignant.</p>`)+`</details></div>`}
  const D=PTG.filter(x=>x.date===g.d).sort((a,b)=>tname(a.tid).localeCompare(tname(b.tid),"fr")||a.cl.localeCompare(b.cl));
  h+=`<div class="card"><h3>Pointages du ${ptFmt(g.d)} <span class="mu">(${D.length} séance(s) · ${ptHs(D.reduce((a,x)=>a+x.h,0))})</span></h3>`+
- (D.length?`<div class="tw"><table><tr><th>Enseignant</th><th>Classe</th><th>Matière</th><th>Heures</th><th>Observation</th><th>Pointé par</th>${ed?"<th class=\"noprint\"></th>":""}</tr>${D.map(x=>`<tr><td>${tname(x.tid)}</td><td>${x.cl}</td><td>${x.mat}</td><td>${x.h===0?`<span class="bad">0 h (absent)</span>`:ptHs(x.h)}</td><td>${x.obs||""}</td><td class="mu">${x.by} · ${x.ts}</td>${ed?`<td class="noprint"><button class="btn g" onclick="ptgDel('${x.id}')">Annuler</button></td>`:""}</tr>`).join("")}</table></div>`:`<p class="mu">Aucun pointage ce jour.</p>`)+`</div>`;
+ (D.length?`<div class="tw"><table><tr><th>Enseignant</th><th>Classe</th><th>Matière</th><th>Heures</th><th>Observation</th><th>Pointé par</th>${ed?"<th class=\"noprint\"></th>":""}</tr>${D.map(x=>`<tr><td>${tname(x.tid)}</td><td>${ptCl(x.cl)}</td><td>${x.mat}</td><td>${x.h===0?`<span class="bad">0 h (absent)</span>`:ptHs(x.h)}</td><td>${x.obs||""}</td><td class="mu">${x.by} · ${x.ts}</td>${ed?`<td class="noprint"><button class="btn g" onclick="ptgDel('${x.id}')">Annuler</button></td>`:""}</tr>`).join("")}</table></div>`:`<p class="mu">Aucun pointage ce jour.</p>`)+`</div>`;
  const M=PTG.filter(x=>x.date.slice(0,7)===ym),R=T.map(t=>{const L=M.filter(x=>x.tid===t[0]);return{id:t[0],n:t[1],d:t[2],s:L.length,h:L.reduce((a,x)=>a+x.h,0),z:L.filter(x=>x.h===0).length}}).filter(r=>r.s);
  h+=`<div class="card"><h3>Bilan mensuel</h3><div class="noprint"><input type="month" value="${ym}" onchange="set('pm',this.value)"> <button class="btn g" onclick="ptgCsv()">Exporter CSV</button> <button class="btn g" onclick="print()">🖨️ Imprimer</button></div>`+
  (R.length?`<div class="tw"><table><tr><th>Enseignant</th><th>Département</th><th>Séances pointées</th><th>Heures effectuées</th><th>Séances à 0 h (absences)</th><th>Vacation</th></tr>${R.map(r=>`<tr><td>${r.n}</td><td>${r.d}</td><td>${r.s}</td><td><b>${ptHs(r.h)}</b></td><td class="${r.z?"bad":""}">${r.z||"–"}</td><td>${((FOND.vacPay||{})[ym]||{})[r.id]?'<span class="tag on1">Payée</span>':'<span class="mu">à payer</span>'}</td></tr>`).join("")}<tr><td colspan="2"><b>Total</b></td><td><b>${R.reduce((a,r)=>a+r.s,0)}</b></td><td><b>${ptHs(R.reduce((a,r)=>a+r.h,0))}</b></td><td><b>${R.reduce((a,r)=>a+r.z,0)||"–"}</b></td><td></td></tr></table></div>`:`<p class="mu">Aucun pointage ce mois-ci.</p>`)+`</div>`;
  return h};
 {const _mo=VIEWS.moi;VIEWS.moi=function(){let h=_mo();
  if(role==="prof"&&me){const ym=today().slice(0,7),L=PTG.filter(x=>x.tid===me.tid&&x.date.slice(0,7)===ym).sort((a,b)=>a.date.localeCompare(b.date));
-  h+=`<div class="card"><h3>Mes heures pointées · ${ym.slice(5)}/${ym.slice(0,4)}</h3>`+(L.length?`<div class="tw"><table><tr><th>Date</th><th>Classe</th><th>Matière</th><th>Heures</th><th>Observation</th></tr>${L.map(x=>`<tr><td>${ptFmt(x.date)}</td><td>${x.cl}</td><td>${x.mat}</td><td>${ptHs(x.h)}</td><td>${x.obs||""}</td></tr>`).join("")}<tr><td colspan="3"><b>Total</b></td><td colspan="2"><b>${ptHs(L.reduce((a,x)=>a+x.h,0))}</b></td></tr></table></div>`:`<p class="mu">Aucune heure pointée ce mois-ci.</p>`)+`</div>`}
+  h+=`<div class="card"><h3>Mes heures pointées · ${ym.slice(5)}/${ym.slice(0,4)}</h3>`+(L.length?`<div class="tw"><table><tr><th>Date</th><th>Classe</th><th>Matière</th><th>Heures</th><th>Observation</th></tr>${L.map(x=>`<tr><td>${ptFmt(x.date)}</td><td>${ptCl(x.cl)}</td><td>${x.mat}</td><td>${ptHs(x.h)}</td><td>${x.obs||""}</td></tr>`).join("")}<tr><td colspan="3"><b>Total</b></td><td colspan="2"><b>${ptHs(L.reduce((a,x)=>a+x.h,0))}</b></td></tr></table></div>`:`<p class="mu">Aucune heure pointée ce mois-ci.</p>`)+`</div>`}
  return h}}
 /* ===== Pointage du jour : une carte par enseignant, pointage séparé et rapide ===== */
 let PC_ROWS=[];
 function ptcDo(i,mode){const r=PC_ROWS[i],g=ptG();if(!r)return;const o=(($("pc_o_"+r.tid)||{}).value)||"";
  const hv=mode==="p"?r.h:mode==="a"?0:(($("pc_h_"+i)||{}).value);
- if(ptgSave(r.tid,g.d,r.cl,r.mat,hv,o,r.h))draw()}
+ if(ptgSave(r.tid,g.d,r.cl,r.mat,hv,o,mode==="h"?PT_MAX:r.h))draw()}
 function ptcAll(tid){const g=ptG(),o=(($("pc_o_"+tid)||{}).value)||"";let n=0;
  PC_ROWS.filter(r=>r.tid===tid&&!r.done).forEach(r=>{if(ptgSave(r.tid,g.d,r.cl,r.mat,r.h,o,r.h))n++});if(n)draw()}
 function ptcExtra(tid){const g=ptG(),p=((($("pc_x_"+tid)||{}).value)||"").split("|");
  if(!p[0]||!p[1]){toast("Choisissez la classe et la matière");return}
- if(ptgSave(tid,g.d,p[0],p[1],($("pc_xh_"+tid)||{}).value,(($("pc_xo_"+tid)||{}).value)||"rattrapage",8))draw()}
+ if(ptgSave(tid,g.d,p[0],p[1],($("pc_xh_"+tid)||{}).value,(($("pc_xo_"+tid)||{}).value)||"rattrapage",PT_MAX))draw()}
 VIEWS.ptg=function(){const g=ptG(),ed=ptOK(),T=ptTch(),ym=sel.pm||(sel.pm=today().slice(0,7)),flt=sel.pf==="todo"?"todo":"all",q=String(sel.pq||"").trim().toLowerCase();
  PC_ROWS=[];const selT=T.some(t=>t[0]===sel.pt)?sel.pt:"",todoIds=[],dayIds=new Set();let nS=0,nP=0,hP=0,nA=0,nT=0,nTd=0;const cards=[];
  T.forEach(t=>{const sess=ptSched(t[0],g.d),pts=PTG.filter(x=>x.tid===t[0]&&x.date===g.d);
   const none=!sess.length&&!pts.length;if(none&&t[0]!==selT)return;
-  const rows=sess.map(s=>{const p=pts.find(x=>x.cl===s.cl&&x.mat===s.mat);return{cl:s.cl,mat:s.mat,h:s.h,p}});
-  pts.forEach(p=>{if(!sess.some(s=>s.cl===p.cl&&s.mat===p.mat))rows.push({cl:p.cl,mat:p.mat,h:p.h,p,extra:1})});
+  const rows=sess.map(s=>{const p=pts.find(x=>grpPrimary(x.cl)===grpPrimary(s.cl)&&x.mat===s.mat);return{cl:s.cl,mat:s.mat,h:s.h,p}});
+  pts.forEach(p=>{if(!sess.some(s=>grpPrimary(s.cl)===grpPrimary(p.cl)&&s.mat===p.mat))rows.push({cl:p.cl,mat:p.mat,h:p.h,p,extra:1})});
   const todoN=rows.filter(r=>!r.p).length;if(!none){nT++;dayIds.add(t[0]);if(!todoN)nTd++;else todoIds.push(t[0])}
   rows.forEach(r=>{nS++;if(r.p){nP++;hP+=r.p.h;if(r.p.h===0)nA++}});
   if(selT){if(t[0]!==selT)return}else{if(flt==="todo"&&!todoN)return;if(q&&t[1].toLowerCase().indexOf(q)<0)return}
   const prevH=rows.filter(r=>!r.extra).reduce((a,r)=>a+r.h,0),doneH=rows.reduce((a,r)=>a+(r.p?r.p.h:0),0);
   const st=none?"#64748b":todoN?(rows.some(r=>r.p)?"orange":"#64748b"):(rows.every(r=>r.p&&r.p.h===0)?"#ef4444":(rows.some(r=>r.p&&(r.p.h===0||r.p.h<r.h))?"#f59e0b":"#22c55e"));
   const mm=ptMats(t[0]);
-  const body=none?'<tr><td class="mu">Aucun cours prévu ce jour pour cet enseignant (utilisez « Autre cours » ci-dessous pour un rattrapage).</td></tr>':rows.map(r=>{if(r.p){const p=r.p,tag=p.h===0?`<span class="tag off1">❌ Absent</span>`:p.h<r.h?`<span class="tag" style="background:#78350f;color:#fde68a">⏱ ${ptHs(p.h)} sur ${ptHs(r.h)}</span>`:`<span class="tag on1">✅ ${ptHs(p.h)}</span>`;
-    return`<tr><td><b>${r.cl}</b> · ${r.mat}${r.extra?' <span class="mu">(hors emploi du temps)</span>':""}</td><td>${tag}${p.obs?` <span class="mu">${p.obs}</span>`:""}<div class="mu" style="font-size:11px">${p.by} · ${p.ts}</div></td><td class="noprint">${ed?`<button class="btn g" onclick="ptgDel('${p.id}')">Annuler</button>`:""}</td></tr>`}
+  const body=none?'<tr><td class="mu">Aucun cours prévu ce jour pour cet enseignant (utilisez « Autre cours » ci-dessous pour un rattrapage).</td></tr>':rows.map(r=>{if(r.p){const p=r.p,tag=p.h===0?`<span class="tag off1">❌ Absent</span>`:p.h>r.h?`<span class="tag" style="background:#1e3a8a;color:#bfdbfe">➕ ${ptHs(p.h)} (${ptHs(r.h)} prévues)</span>`:p.h<r.h?`<span class="tag" style="background:#78350f;color:#fde68a">⏱ ${ptHs(p.h)} sur ${ptHs(r.h)}</span>`:`<span class="tag on1">✅ ${ptHs(p.h)}</span>`;
+    return`<tr><td><b>${ptCl(r.cl)}</b> · ${r.mat}${r.extra?' <span class="mu">(hors emploi du temps)</span>':""}</td><td>${tag}${p.obs?` <span class="mu">${p.obs}</span>`:""}<div class="mu" style="font-size:11px">${p.by} · ${p.ts}</div></td><td class="noprint">${ed?`<button class="btn g" onclick="ptgDel('${p.id}')">Annuler</button>`:""}</td></tr>`}
    const i=PC_ROWS.push({tid:t[0],cl:r.cl,mat:r.mat,h:r.h,done:0})-1;
-   return`<tr><td><b>${r.cl}</b> · ${r.mat} <span class="mu">· ${ptHs(r.h)} prévues</span></td><td colspan="2">${ed?`<button class="btn" onclick="ptcDo(${i},'p')">✅ Présent</button> <button class="btn g" onclick="ptcDo(${i},'a')">❌ Absent</button> <span style="white-space:nowrap"><input class="n" type="number" id="pc_h_${i}" min="0" max="${r.h}" step="0.5" value="${r.h}" style="width:64px"> <button class="btn g" onclick="ptcDo(${i},'h')">⏱ Partiel</button></span>`:`<span class="tag off1">Non pointé</span>`}</td></tr>`}).join("");
+   return`<tr><td><b>${ptCl(r.cl)}</b> · ${r.mat} <span class="mu">· ${ptHs(r.h)} prévues</span></td><td colspan="2">${ed?`<button class="btn" onclick="ptcDo(${i},'p')">✅ Présent</button> <button class="btn g" onclick="ptcDo(${i},'a')">❌ Absent</button> <span style="white-space:nowrap"><input class="n" type="number" id="pc_h_${i}" min="0" max="${PT_MAX}" step="0.5" value="${r.h}" title="Nombre d'heures réellement effectuées (peut dépasser l'emploi du temps)" style="width:64px"> <button class="btn g" onclick="ptcDo(${i},'h')">⏱ Heures effectuées</button></span>`:`<span class="tag off1">Non pointé</span>`}</td></tr>`}).join("");
   cards.push(`<div class="card" style="border-left:6px solid ${st}"><div class="top" style="margin:0"><div><h3 style="margin:0">${t[1]}</h3><div class="mu">${t[2]} · ${ptHs(doneH)} pointées sur ${ptHs(prevH)} prévues · semaine : ${ptHs(ptWeekH(t[0],g.d))} / ${TQ[t[0]]||NORM_H} h accordées</div></div>`+
    (ed&&todoN?`<div class="noprint"><input id="pc_o_${t[0]}" placeholder="Motif / observation (facultatif)" style="width:210px"> <button class="btn" onclick="ptcAll('${t[0]}')">✅ Tout présent</button></div>`:"")+`</div>`+
    `<div class="tw"><table>${body}</table></div>`+
-   (ed&&mm.length?`<details class="noprint" style="margin-top:6px"><summary class="mu">＋ Autre cours (rattrapage, hors emploi du temps)</summary><div class="grid" style="margin-top:6px"><label class="mu">Classe · matière<br><select id="pc_x_${t[0]}">${mm.map(([c,m])=>`<option value="${c}|${m}">${c} · ${m}</option>`).join("")}</select></label><label class="mu">Heures<br><input class="n" type="number" id="pc_xh_${t[0]}" min="0" max="8" step="0.5" value="1" style="width:70px"></label><label class="mu">Observation<br><input id="pc_xo_${t[0]}" placeholder="rattrapage"></label></div><p><button class="btn" onclick="ptcExtra('${t[0]}')">✅ Pointer</button></p></details>`:"")+`</div>`)});
+   (ed&&mm.length?`<details class="noprint" style="margin-top:6px"><summary class="mu">＋ Autre cours (rattrapage, hors emploi du temps)</summary><div class="grid" style="margin-top:6px"><label class="mu">Classe · matière<br><select id="pc_x_${t[0]}">${mm.map(([c,m])=>`<option value="${c}|${m}">${ptCl(c)} · ${m}</option>`).join("")}</select></label><label class="mu">Heures<br><input class="n" type="number" id="pc_xh_${t[0]}" min="0" max="${PT_MAX}" step="0.5" value="1" style="width:70px"></label><label class="mu">Observation<br><input id="pc_xo_${t[0]}" placeholder="rattrapage"></label></div><p><button class="btn" onclick="ptcExtra('${t[0]}')">✅ Pointer</button></p></details>`:"")+`</div>`)});
  const pct=nS?Math.round(100*nP/nS):0;
- let h=`<div class="card noprint"><div class="top" style="margin:0"><div><h3 style="margin:0">🕘 Pointage du ${ptFmt(g.d)}</h3><div class="mu">${role==="sg"?"Journée en cours — ":""}Enseignants du Personnel (recrutés) · Un clic par séance : Présent, Absent ou heures partielles. Chaque pointage met à jour les vacations.</div></div>`+
+ let h=`<div class="card noprint"><div class="top" style="margin:0"><div><h3 style="margin:0">🕘 Pointage du ${ptFmt(g.d)}</h3><div class="mu">${role==="sg"?"Journée en cours — ":""}Enseignants du Personnel (recrutés) · Un clic par séance : Présent, Absent, ou saisissez librement les heures effectuées (moins ou plus que prévu). Les classes regroupées forment une seule séance, comptée une seule fois. Chaque pointage met à jour les vacations.</div></div>`+
   `<div><label class="mu">Date <input type="date" value="${g.d}" max="${today()}" ${role==="sg"?"disabled":""} onchange="ptgSet('d',this.value)"></label> <button class="btn g" onclick="print()">🖨️ Imprimer</button></div></div>`+
   `<div style="background:var(--bg);border-radius:99px;height:10px;margin:10px 0;overflow:hidden"><div style="width:${pct}%;height:100%;background:var(--ok)"></div></div>`+
   `<div class="grid"><div><div class="kpi">${nTd}/${nT}</div><div class="mu">enseignants entièrement pointés</div></div><div><div class="kpi">${nP}/${nS}</div><div class="mu">séances pointées</div></div><div><div class="kpi">${ptHs(hP)}</div><div class="mu">heures effectuées</div></div><div><div class="kpi ${nA?"bad":""}">${nA}</div><div class="mu">séance(s) absente(s)</div></div></div>`+
@@ -5821,11 +5823,51 @@ function setTQ(tid,v){if(role!=="direction"){toast("Seul le proviseur accorde le
 function ptWeekH(tid,date){const d=new Date(date+"T00:00:00"),k=(d.getDay()+6)%7,a=new Date(d);a.setDate(d.getDate()-k);const b=new Date(a);b.setDate(a.getDate()+6);const f=x=>x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0");
  const A=f(a),B=f(b);return PTG.filter(x=>x.tid===tid&&x.date>=A&&x.date<=B).reduce((s,x)=>s+x.h,0)}
 ptgSave=(f=>function(tid,date,cl,mat,hv,obs,max){
+ cl=grpPrimary(cl); /* classes regroupées : un seul pointage pour tout le groupe */
+ if(PTG.some(x=>x.tid===tid&&x.date===date&&x.mat===mat&&grpPrimary(x.cl)===cl)){toast("Ce cours est déjà pointé pour "+ptCl(cl)+" (classes regroupées : une seule séance)");return false}
  if(!ptSched(tid,date).length){const dn=["lundi","mardi","mercredi","jeudi","vendredi","samedi"][ptDay(date)]||"ce jour";toast("Pointage refusé : "+tname(tid)+" n'a pas cours le "+dn+" dans l'emploi du temps");return false}
  const h=ptH(hv),Q=TQ[tid]||NORM_H;
  if(!isNaN(h)&&h>0&&ptWeekH(tid,date)+h>Q){const m=tname(tid)+" dépasserait ses heures accordées ("+Q+" h par semaine ; déjà "+ptHs(ptWeekH(tid,date))+" pointées)";
   if(role==="direction"){if(!confirm(m+". Autoriser quand même ?"))return false}else{toast("Pointage refusé : "+m+". Seul le proviseur peut l'autoriser.");return false}}
- return f.apply(this,arguments)})(ptgSave);
+ return f.call(this,tid,date,cl,mat,hv,obs,max)})(ptgSave);
+/* ===== Relevé d'absences par classe (Vie scolaire) : imprimable ===== */
+TT.relabs="Relevé d'absences";NAVG.relabs="Vie scolaire";RIC.relabs="🗒️";
+RDS.relabs="Absences et retards d'une classe sur la période choisie, prêt à imprimer";
+["direction","censeur","sg","surv"].forEach(r=>{if(RK[r]){if(!RK[r].includes("relabs"))RK[r].push("relabs");MENU[r]=RK[r].map(k=>[k,TT[k]])}});
+let RA_ROWS=[];
+function raData(){
+ const per=sel.rap||"y",d1=sel.rad1||"",d2=sel.rad2||"";
+ const inP=a=>per==="y"?true:per==="c"?((!d1||a.date>=d1)&&(!d2||a.date<=d2)):trimOf(a.date)===+per;
+ const man=s=>per==="c"?0:per==="y"?[1,2,3].reduce((n,t)=>n+(+((s.abs||{})[t])||0),0):(+((s.abs||{})[+per])||0);
+ const stu=ST.filter(s=>s.classe===sel.cl&&s.actif).slice().sort((a,b)=>(a.nom+" "+a.prenom).localeCompare(b.nom+" "+b.prenom,"fr"));
+ const rows=stu.map(s=>{const recs=APP.filter(a=>a.sid===s.id&&inP(a)).sort((a,b)=>(a.date+String(a.p)).localeCompare(b.date+String(b.p)));
+  const ab=recs.filter(a=>a.st==="A"),nj=ab.filter(a=>!a.just).length,j=ab.length-nj,rt=recs.filter(a=>a.st==="R").length,m=man(s);
+  return{s,recs,nj,j,rt,m,tot:ab.length+m}});
+ const lab=per==="y"?"Année scolaire "+YEAR.replace("-"," - "):per==="c"?"Période du "+(d1?ptFmt(d1):"début")+" au "+(d2?ptFmt(d2):"ce jour"):(per==="1"?"1er":per+"ème")+" trimestre";
+ return{per,rows,lab,stu}}
+function raCsv(){const D=raData();if(!D.rows.length){toast("Aucun élève dans cette classe");return}
+ dl("releve-absences-"+String(sel.cl).replace(/\s+/g,"-")+".csv",toCSV([["Classe","Élève","Absences non justifiées","Absences justifiées","Saisies manuelles","Total absences","Retards"]].concat(D.rows.map(r=>[sel.cl,r.s.nom+" "+r.s.prenom,r.nj,r.j,r.m,r.tot,r.rt]))));
+ log("Export","relevé d'absences "+sel.cl)}
+VIEWS.relabs=function(){
+ const cls=myCl();if(!cls.includes(sel.cl))sel.cl=cls[0];
+ if(!sel.cl)return`<div class="card"><p class="mu">Aucune classe disponible.</p></div>`;
+ const D=raData(),per=D.per,det=!!sel.rad,showM=per!=="c";
+ const tot={nj:0,j:0,rt:0,m:0,t:0};D.rows.forEach(r=>{tot.nj+=r.nj;tot.j+=r.j;tot.rt+=r.rt;tot.m+=r.m;tot.t+=r.tot});
+ const stLab=a=>a.st==="R"?"Retard":a.just?"Absence justifiée":"Absence non justifiée";
+ const evts=[];D.rows.forEach(r=>r.recs.forEach(a=>evts.push({a,s:r.s})));
+ evts.sort((x,y)=>(x.a.date+String(x.a.p)+x.s.nom).localeCompare(y.a.date+String(y.a.p)+y.s.nom,"fr"));
+ const ctl=`<div class="card noprint"><div class="top" style="margin:0"><div><h3 style="margin:0">🗒️ Relevé d'absences par classe</h3><div class="mu">Choisissez la classe et la période, puis imprimez le relevé.</div></div><div><button class="btn" onclick="print()">🖨️ Imprimer</button> <button class="btn g" onclick="raCsv()">Exporter CSV</button></div></div>
+ <div class="grid" style="margin-top:10px"><label class="mu">Classe<br><select onchange="set('cl',this.value)">${selCl(cls)}</select></label>
+ <label class="mu">Période<br><select onchange="sel.rap=this.value;draw()">${[["y","Toute l'année"],["1","1er trimestre"],["2","2ème trimestre"],["3","3ème trimestre"],["c","Dates personnalisées"]].map(([v,n])=>`<option value="${v}" ${v===per?"selected":""}>${n}</option>`).join("")}</select></label>
+ ${per==="c"?`<label class="mu">Du<br><input type="date" value="${sel.rad1||""}" onchange="sel.rad1=this.value;draw()"></label><label class="mu">Au<br><input type="date" value="${sel.rad2||""}" onchange="sel.rad2=this.value;draw()"></label>`:""}
+ <label class="mu" style="align-self:end"><input type="checkbox" ${det?"checked":""} onchange="sel.rad=this.checked;draw()"> Afficher le détail (dates et matières)</label></div></div>`;
+ const th=`<tr><th style="width:36px">N°</th><th>Nom et prénoms</th><th>Absences non justifiées</th><th>Absences justifiées</th>${showM?"<th>Saisies manuelles</th>":""}<th>Total absences</th><th>Retards</th></tr>`;
+ const body=D.rows.map((r,i)=>`<tr><td>${i+1}</td><td style="text-align:left">${r.s.nom} ${r.s.prenom}</td><td>${r.nj||"–"}</td><td>${r.j||"–"}</td>${showM?`<td>${r.m||"–"}</td>`:""}<td><b>${r.tot||"–"}</b></td><td>${r.rt||"–"}</td></tr>`).join("")
+  +(D.rows.length?`<tr><td colspan="2" style="text-align:right"><b>TOTAL</b></td><td><b>${tot.nj}</b></td><td><b>${tot.j}</b></td>${showM?`<td><b>${tot.m}</b></td>`:""}<td><b>${tot.t}</b></td><td><b>${tot.rt}</b></td></tr>`:`<tr><td colspan="${showM?7:6}">Aucun élève dans cette classe.</td></tr>`);
+ const detail=det?`<h3 style="font:700 15px 'Times New Roman',serif;margin:16px 0 6px;color:#111">Détail des absences et retards</h3>`+(evts.length?`<table class="es-grid" style="width:100%"><tr><th>Date</th><th>Séance</th><th>Matière</th><th>Élève</th><th>Statut</th></tr>${evts.map(e=>`<tr><td>${ptFmt(e.a.date)}</td><td>${PL[e.a.p]||(+e.a.p+1)}</td><td>${e.a.mat||"–"}</td><td style="text-align:left">${e.s.nom} ${e.s.prenom}</td><td>${stLab(e.a)}</td></tr>`).join("")}</table>`:`<p style="color:#111">Aucune absence ni retard enregistré sur la période.</p>`):"";
+ const foot=`<div class="es-foot"><table class="es-stat"><tr><td>Effectif :</td><td><b>${D.rows.length}</b></td></tr><tr><td>Total des absences :</td><td><b>${tot.t}</b></td></tr><tr><td>Dont non justifiées :</td><td><b>${tot.nj}</b></td></tr><tr><td>Retards :</td><td><b>${tot.rt}</b></td></tr></table><div class="es-sign"><div>Le Surveillant Général<br><b>&nbsp;</b></div><div>Proviseur<br><b>${ETAB.chef||"&nbsp;"}</b></div></div></div><div class="es-meta"><span>Édité le ${nowFR()}</span><span>WonGoPro · wongopro.com</span><span></span></div>`;
+ return`<style>@page ra{size:A4 portrait;margin:10mm}.ra-sheet{page:ra}</style>`+ctl+`<section class="edt-sheet ra-sheet">${sheetHead("RELEVÉ D'ABSENCES ET DE RETARDS")}<table class="es-info"><tr><td>Classe : <b>${sel.cl}</b></td><td>Effectif : <b>${D.rows.length}</b></td><td>${D.lab}</td></tr></table><div class="es-wrap"><table class="es-grid" style="width:100%">${th}${body}</table></div>${detail}${foot}</section>`};
+
 </script><script>
 /* ===================================================================
    Rôles & fonctionnalités configurables (espace Administrateur plateforme)
