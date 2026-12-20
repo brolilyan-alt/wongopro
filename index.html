@@ -894,7 +894,7 @@ main.enter>*:nth-child(2){animation-delay:.04s}main.enter>*:nth-child(3){animati
 .ce-plan{position:relative;display:flex;flex-direction:column;text-align:left;cursor:pointer;color:var(--p-tx);border:1px solid rgba(143,166,222,.28);border-radius:18px;overflow:hidden;background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.015)),#0c1736;box-shadow:0 10px 30px rgba(0,0,0,.35);transition:transform .18s,border-color .18s,box-shadow .18s}
 .ce-plan:hover,.ce-plan:focus-visible{transform:translateY(-3px);outline:0}
 .ce-plan.sel{border-color:var(--c,#8fa6de);box-shadow:0 0 0 3px color-mix(in srgb,var(--c,#8fa6de) 35%,transparent),0 14px 34px rgba(0,0,0,.45)}
-.ce-basic{--c:#8fb0ea}.ce-moyen{--c:#b79df3}.ce-premium{--c:#5b8dff}
+.ce-basic{--c:#6fcf97}.ce-moyen{--c:#b79df3}.ce-premium{--c:#5b8dff}
 .ce-moyen{border-color:rgba(183,157,243,.35)}
 .ce-premium{border-color:rgba(91,141,255,.7);background:linear-gradient(180deg,rgba(60,110,255,.22),rgba(20,40,110,.08) 45%),#0b1a4a;box-shadow:0 0 0 1px rgba(91,141,255,.25),0 14px 44px rgba(40,90,255,.28)}
 .cp-head{padding:16px 18px 12px;background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,.03));border-bottom:1px solid rgba(255,255,255,.07)}
@@ -1118,14 +1118,14 @@ body:has(#login:not([hidden])) #wgp-ver{display:none}
   <div class="ce-plan ce-basic" data-formule="basic" role="button" tabindex="0" onclick="cePickFormule('basic')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();cePickFormule('basic')}">
     <div class="cp-head">
       <div class="cp-top"><span class="cp-offer">OFFRE 1</span><span class="cp-chip">EMPLOIS DU TEMPS</span></div>
-      <div class="cp-name">BASIC</div>
+      <div class="cp-name">GRATUIT</div>
       <div id="ce_price_basic" class="cp-price ce-price"></div>
     </div>
     <div class="cp-body">
-      <p class="cp-desc">Destinée aux établissements qui souhaitent <b>uniquement gérer leurs emplois du temps</b>.</p>
+      <p class="cp-desc">Pour <b>créer gratuitement vos emplois du temps</b>, dans la limite de <b>10 emplois du temps</b>.</p>
       <div class="cp-sec">FONCTIONNALITÉS INCLUSES</div>
       <ul class="cp-list">
-        <li>Création des emplois du temps</li>
+        <li>Création de <b>10 emplois du temps maximum</b> (10 classes)</li>
         <li>Configuration des classes et des séries</li>
         <li>Affectation des enseignants</li>
         <li>Répartition des matières et volumes horaires</li>
@@ -1133,8 +1133,8 @@ body:has(#login:not([hidden])) #wgp-ver{display:none}
         <li>Génération automatique des emplois du temps</li>
         <li>Consultation et impression des emplois du temps</li>
       </ul>
-      <div class="cp-no"><b>Non inclus :</b> notes, bulletins, examens blancs, finances, vie scolaire, documents officiels.</div>
-      <div class="cp-act"><span class="cp-btn">Choisir BASIC →</span></div>
+      <div class="cp-no"><b>Non inclus :</b> emplois du temps au-delà de 10, notes, bulletins, examens blancs, finances, vie scolaire, documents officiels.</div>
+      <div class="cp-act"><span class="cp-btn">Choisir GRATUIT →</span></div>
     </div>
   </div>
 
@@ -1145,8 +1145,8 @@ body:has(#login:not([hidden])) #wgp-ver{display:none}
       <div id="ce_price_moyen" class="cp-price ce-price"></div>
     </div>
     <div class="cp-body">
-      <p class="cp-desc">Toutes les fonctionnalités <b>BASIC</b>, plus l'<b>organisation complète des examens blancs</b>.</p>
-      <div class="cp-sec">INCLUS (en plus de BASIC)</div>
+      <p class="cp-desc">Toutes les fonctionnalités <b>GRATUIT</b>, avec des <b>emplois du temps sans limite</b>, plus l'<b>organisation complète des examens blancs</b>.</p>
+      <div class="cp-sec">INCLUS (en plus de GRATUIT)</div>
       <ul class="cp-list">
         <li>Création des examens blancs</li>
         <li>Définition des périodes d'examen</li>
@@ -2043,7 +2043,7 @@ function showCreateEtab(){
 }
 
 /* Tarifs annuels par défaut (modifiables par l'administrateur : Abonnements & finances) */
-window.WGP_TARIF_DEFAUT={basic:{annuel:150000},moyen:{annuel:250000},premium:{annuel:450000}};
+window.WGP_TARIF_DEFAUT={basic:{annuel:0},moyen:{annuel:250000},premium:{annuel:450000}};
 window.ceFillTarifs=async function(){
   try{ if(typeof loadRegistry==="function") loadRegistry(); }catch(e){}
   let tf = {};
@@ -2068,6 +2068,7 @@ window.ceFillTarifs=async function(){
   ["basic","moyen","premium"].forEach(k=>{
     const el=document.getElementById("ce_price_"+k);
     if(!el) return;
+    if(k==="basic"){el.innerHTML='<div class="cp-amt"><b>0 FCFA</b><span>/ gratuit</span></div>';el.hidden=false;return}
     const t=tf[k]||{};
     const annuel=t.annuel||(k==="premium"?tf.annuel:0)||(WGP_TARIF_DEFAUT[k]&&WGP_TARIF_DEFAUT[k].annuel)||0;
     const mensuel=t.mensuel, semestriel=t.semestriel||(k==="premium"?tf.semestriel:0);
@@ -2080,8 +2081,8 @@ window.ceFillTarifs=async function(){
 };
 window.cePickFormule=function(f){
   const hf=$("ce_formule");if(hf)hf.value=f;
-  const names={basic:"BASIC",moyen:"MOYEN",premium:"PREMIUM"};
-  const colors={basic:"#8fb0ea",moyen:"#b79df3",premium:"#e8cb6a"};
+  const names={basic:"GRATUIT",moyen:"MOYEN",premium:"PREMIUM"};
+  const colors={basic:"#6fcf97",moyen:"#b79df3",premium:"#e8cb6a"};
   document.querySelectorAll(".ce-plan").forEach(el=>el.classList.toggle("sel",el.getAttribute("data-formule")===f));
   const badge=$("ce_formule_badge");
   if(badge){badge.textContent=(names[f]||f);badge.style.color=colors[f]||"#e8cb6a"}
@@ -3613,13 +3614,19 @@ window.grpSaveUI=()=>{
   else{if(grpCreate(boxes)){draw()}}
 };
 
+/* Offre GRATUIT : seules les 10 premières grilles (classes ou regroupements) reçoivent un emploi du temps */
+function edtLimitSet(){const lim=window.wgpEdtLimit?wgpEdtLimit():null;if(lim==null)return null;const st=new Set();grpUnits().slice(0,lim).forEach(u=>u.members.forEach(m=>st.add(m)));return st}
+function edtLimitNote(){const lim=window.wgpEdtLimit?wgpEdtLimit():null;if(lim==null)return"";const n=grpUnits().length;return`<p class="mu" style="margin:8px 0 0"><b>Offre GRATUIT :</b> ${Math.min(n,lim)} / ${lim} emplois du temps${n>lim?` · <span class="bad">${n-lim} classe(s) sans emploi du temps</span>`:""} · <a href="#" onclick="wgpShowActivate('edtlimit');return false">Passer à MOYEN ou PREMIUM</a></p>`}
+function edtLockedCard(c){return`<div class="card"><p class="bad"><b>Classe ${c} : pas d'emploi du temps.</b></p><p class="mu">L'offre GRATUIT est limitée à ${wgpEdtLimit()} emplois du temps. <a href="#" onclick="wgpShowActivate('edtlimit');return false">Passer à MOYEN ou PREMIUM</a> pour créer les emplois du temps de toutes vos classes.</p></div>`}
+/* Limite dépassée : proposer l'offre supérieure (fenêtre automatique, au plus une fois toutes les 20 s sauf action directe) */
+function edtLimitPropose(force){const lim=window.wgpEdtLimit?wgpEdtLimit():null;if(lim==null||grpUnits().length<=lim)return;const t=Date.now();if(!force&&window.__edtProp&&t-window.__edtProp<20000)return;window.__edtProp=t;setTimeout(()=>{try{wgpShowActivate("edtlimit")}catch(e){}},80)}
 function edtNorm(){Object.keys(EDT).forEach(c=>(EDT[c]||[]).forEach(day=>{while(day.length<NP)day.push("")}))}
-function autoEDT(){try{wzDistrib({})}catch(e){}assignRooms();let best=null;for(let a=0;a<30;a++){const r=tryGen();if(!best||r.unp<best.unp)best=r;if(!r.unp)break}EDT=best.E;const noTeacher=CL.reduce((a,c)=>a+SUB.filter(x=>taughtC(c,x[0])&&!ASG[c][x[0]]).reduce((h,x)=>h+hc(x,c),0),0);UNP=best.unp+noTeacher}
-function genEDT(){autoEDT();log("Génération des emplois du temps",UNP?UNP+" h non placées":"complète");draw()}
+function autoEDT(){try{wzDistrib({})}catch(e){}assignRooms();let best=null;for(let a=0;a<30;a++){const r=tryGen();if(!best||r.unp<best.unp)best=r;if(!r.unp)break}EDT=best.E;const _s=edtLimitSet(),noTeacher=CL.filter(c=>!_s||_s.has(c)).reduce((a,c)=>a+SUB.filter(x=>taughtC(c,x[0])&&!ASG[c][x[0]]).reduce((h,x)=>h+hc(x,c),0),0);UNP=best.unp+noTeacher}
+function genEDT(){autoEDT();log("Génération des emplois du temps",UNP?UNP+" h non placées":"complète");draw();edtLimitPropose(false)}
 function tryGen(){const occ={},room={},sp={},E={};let unp=0;
  grpClean();grpSyncASG();
  // Unités d'emploi du temps : chaque regroupement = une seule grille, classes isolées = une grille chacune
- const units=grpUnits().slice().sort(()=>Math.random()-.5);
+ const _lim=window.wgpEdtLimit?wgpEdtLimit():null,units=grpUnits().slice(0,_lim==null?undefined:_lim).sort(()=>Math.random()-.5);
  units.forEach(({primary:c,members})=>{
   const g=Array.from({length:ND},()=>Array(NP).fill("")),sl=[],w=regWin(c),R=ROOM[c]||0,items=[];
   const roomsMem=members.map(m=>ROOM[m]||0).filter(Boolean);
@@ -3657,8 +3664,10 @@ function tryGen(){const occ={},room={},sp={},E={};let unp=0;
   // Même grille pour toutes les classes du regroupement
   members.forEach(cl=>{E[cl]=g.map(day=>day.slice())});
  });
+ CL.forEach(cl=>{if(!E[cl])E[cl]=Array.from({length:ND},()=>Array(NP).fill(""))}); // classes hors limite : grille vide
  return{E,unp}}
 function editCell(d,p,m){const c=sel.cl,k=d+"-"+p,peers=new Set(grpPeers(c).concat([c]));
+ {const _s=edtLimitSet();if(_s&&!_s.has(c)){toast("⚠️ Offre GRATUIT : limite de "+wgpEdtLimit()+" emplois du temps atteinte");draw();edtLimitPropose(true);return}}
  if(m){const t=ASG[c][m],ty=subTy(m);let bad="";
   if(EDT[c]&&EDT[c][d]&&EDT[c][d].some((x,q)=>q!==p&&x===m))bad="Cette matière a déjà une séance dans cette classe ce jour";
   CL.forEach(c2=>{if(bad||peers.has(c2))return;const m2=EDT[c2][d][p];if(m2&&ASG[c2][m2]===t)bad="Enseignant déjà occupé ("+c2+")"});
@@ -3740,19 +3749,19 @@ VIEWS.edt=function(){const pf=role==="prof",par=role==="parent",adm=role==="dire
  else if(!["cl","pr","oc","rt","cf","ra"].includes(sel.em)||((sel.em==="cf"||sel.em==="rt"||sel.em==="ra")&&!adm))sel.em="cl";
  sel.tid=sel.tid||"T01";sel.od=+(sel.od||0);
  const em=sel.em,tab=(k,n)=>`<button class="btn ${em===k&&!sel.batch?"":"g"}" onclick="sel.em='${k}';sel.ed=0;sel.batch='';draw()">${n}</button>`,
-  warn=wzMissWarn()+(UNP?`<p class="bad">⚠️ ${UNP} heure(s) de cours non placée(s) : salles, laboratoires, terrains ou enseignants insuffisants.</p>`:"")+(roomInfo().none.length?`<p class="bad">⚠️ ${roomInfo().none.length} classe(s) sans salle : réglez la rotation dans l'onglet Configuration.</p>`:"");
+  warn=wzMissWarn()+edtLimitNote()+(UNP?`<p class="bad">⚠️ ${UNP} heure(s) de cours non placée(s) : salles, laboratoires, terrains ou enseignants insuffisants.</p>`:"")+(roomInfo().none.length?`<p class="bad">⚠️ ${roomInfo().none.length} classe(s) sans salle : réglez la rotation dans l'onglet Configuration.</p>`:"");
  let h="";
  if(!pf&&!par)h+=`<div class="card noprint"><div style="display:flex;gap:8px;flex-wrap:wrap">${tab("cl","Par classe")}${tab("pr","Par professeur")}${tab("oc","Occupation des salles")}${adm?tab("rt","Classes sans salle fixe")+tab("cf","Configuration")+tab("ra","Réaffecter les classes"):""}${adm?`<button class="btn" style="margin-left:auto" onclick="genEDT()">⚙️ Générer les emplois du temps</button>`:""}</div>${warn}</div>`;
  if(em==="cf")return h+cfgView();
  if(em==="ra")return h+raView();
  if(!EDT[CL[0]]&&em!=="ra")return h+`<div class="card"><p class="mu"><i>Aucun emploi du temps${adm?" : cliquez sur « Générer les emplois du temps »":" pour le moment"}.</i></p></div>`;
- if(sel.batch){const L=sel.batch==="cl"?CL:TCH.filter(t=>teachHours(t[0])>0).map(t=>t[0]),n=L.length;
+ if(sel.batch){const L=sel.batch==="cl"?CL.filter(c=>{const _s=edtLimitSet();return !_s||_s.has(c)}):TCH.filter(t=>teachHours(t[0])>0).map(t=>t[0]),n=L.length;
   return h+`<div class="card noprint" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn g" onclick="sel.batch='';draw()">← Retour</button> ${printBtns("Imprimer les "+n+" emplois du temps")}</div>`+L.map((x,i)=>(sel.batch==="cl"?sheetClass:sheetProf)(x,"Page "+(i+1)+"/"+n)).join("")}
  const prt=printBtns();
  if(em==="rt"){const ns=roomInfo().shared.length+1,all=rotSheets();return h+`<div class="card noprint" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="mu">${all.length} page(s) à imprimer</span><span style="margin-left:auto">${prt}</span></div>`+all.map((x,i)=>x.replace("<!--PG-->","Page "+(i+1)+"/"+all.length)).join("")}
  if(em==="oc")return h+`<div class="card noprint" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${DAYSF.map((n,i)=>`<button class="btn ${i===sel.od?"":"g"}" onclick="sel.od=${i};draw()">${n}</button>`).join("")}<span style="margin-left:auto">${prt}</span></div>`+sheetOcc(sel.od);
  if(em==="pr")return h+`<div class="card noprint" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${pf?`<b>${me.nom}</b>`:`<select aria-label="Professeur" onchange="set('tid',this.value)">${TCH.map(t=>`<option value="${t[0]}" ${t[0]===sel.tid?"selected":""}>${t[1]} (${t[2]})</option>`).join("")}</select>`}<span style="margin-left:auto;display:flex;gap:8px">${adm?`<button class="btn g" onclick="sel.batch='pr';draw()">Tous les enseignants</button>`:""}${prt}</span></div>`+sheetProf(sel.tid);
- return h+`<div class="card noprint" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${par?`<b>Classe ${sel.cl}</b>`:`<select aria-label="Classe" onchange="set('cl',this.value)">${selCl(CL)}</select>`}<span style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">${adm?`<button class="btn g" onclick="sel.ed=${sel.ed?0:1};draw()">${sel.ed?"Voir la feuille":"✏️ Modifier les cours"}</button><button class="btn g" onclick="sel.batch='cl';draw()">Toutes les classes</button>`:""}${prt}</span></div>`+(adm&&sel.ed?`<div class="card"><h3>Modifier les cours de ${sel.cl}</h3>${editGrid(sel.cl)}<p class="mu">Les conflits d'enseignant, de salle, de laboratoire et de terrain sont refusés.</p></div>`:sheetClass(sel.cl))};
+ return h+`<div class="card noprint" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${par?`<b>Classe ${sel.cl}</b>`:`<select aria-label="Classe" onchange="set('cl',this.value)">${selCl(CL)}</select>`}<span style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">${adm?`<button class="btn g" onclick="sel.ed=${sel.ed?0:1};draw()">${sel.ed?"Voir la feuille":"✏️ Modifier les cours"}</button><button class="btn g" onclick="sel.batch='cl';draw()">Toutes les classes</button>`:""}${prt}</span></div>`+(adm&&sel.ed?`<div class="card"><h3>Modifier les cours de ${sel.cl}</h3>${editGrid(sel.cl)}<p class="mu">Les conflits d'enseignant, de salle, de laboratoire et de terrain sont refusés.</p></div>`:(edtLimitSet()&&!edtLimitSet().has(sel.cl)?edtLockedCard(sel.cl):sheetClass(sel.cl)))};
 // Menu : l'apprenant (parent) voit l'emploi du temps de sa classe
 TT.edt=TT.edt||"Emplois du temps";
 if(!RK.parent.includes("edt")){RK.parent.splice(1,0,"edt");MENU.parent=RK.parent.map(k=>[k,TT[k]])}
@@ -4835,8 +4844,8 @@ PVX.dash=D=>{
   <div class="pl-section-title"><h3>Établissements par abonnement</h3><span class="mu">Cliquez pour filtrer la liste</span></div>
   <div class="pl-kpis" style="margin:0">
    <div class="pl-kpi" style="cursor:pointer;border-top:3px solid #3b82f6" onclick="PSX.tab='etabs';PSX.fo='basic';platDraw()">
-     <div class="v" style="color:#2563eb">${counts.basic}</div><div class="l">BASIC</div>
-     <div class="mu" style="font-size:11px;margin-top:4px">Organisation + Administration</div>
+     <div class="v" style="color:#2563eb">${counts.basic}</div><div class="l">GRATUIT</div>
+     <div class="mu" style="font-size:11px;margin-top:4px">Emplois du temps (10 max)</div>
    </div>
    <div class="pl-kpi" style="cursor:pointer;border-top:3px solid #8b5cf6" onclick="PSX.tab='etabs';PSX.fo='moyen';platDraw()">
      <div class="v" style="color:#7c3aed">${counts.moyen}</div><div class="l">MOYEN</div>
@@ -4943,8 +4952,8 @@ PVX.etabs=D=>{
  };
  return`<div class="pl-kpis">
    <div class="pl-kpi" style="cursor:pointer;border-top:3px solid #3b82f6" onclick="PSX.fo=PSX.fo==='basic'?'':'basic';platDraw()">
-     <div class="v" style="color:#2563eb">${counts.basic}</div><div class="l">BASIC</div>
-     <div class="mu" style="font-size:11px;margin-top:4px">Organisation + Administration</div>
+     <div class="v" style="color:#2563eb">${counts.basic}</div><div class="l">GRATUIT</div>
+     <div class="mu" style="font-size:11px;margin-top:4px">Emplois du temps (10 max)</div>
    </div>
    <div class="pl-kpi" style="cursor:pointer;border-top:3px solid #8b5cf6" onclick="PSX.fo=PSX.fo==='moyen'?'':'moyen';platDraw()">
      <div class="v" style="color:#7c3aed">${counts.moyen}</div><div class="l">MOYEN</div>
@@ -4964,7 +4973,7 @@ PVX.etabs=D=>{
    <label>Statut<br><select onchange="PSX.st=this.value;platDraw()"><option value="">Tous</option><option value="actif" ${PSX.st==="actif"?"selected":""}>Actifs</option><option value="susp" ${PSX.st==="susp"?"selected":""}>Suspendus</option></select></label>
    <label>Formule<br><select onchange="PSX.fo=this.value;platDraw()">
      <option value="">Toutes</option>
-     <option value="basic" ${fo==="basic"?"selected":""}>BASIC</option>
+     <option value="basic" ${fo==="basic"?"selected":""}>GRATUIT</option>
      <option value="moyen" ${fo==="moyen"?"selected":""}>MOYEN</option>
      <option value="premium" ${fo==="premium"?"selected":""}>PREMIUM</option>
    </select></label>
@@ -5893,20 +5902,21 @@ VIEWS.relabs=function(){
 
 /* ===================================================================
    FORMULES COMMERCIALES BASIC / MOYEN / PREMIUM
-   BASIC  = Organisation + Administration
-   MOYEN  = Organisation + Administration + WongoPro Exam
+   GRATUIT (id interne « basic ») = Organisation + Administration, 10 emplois du temps maximum
+   MOYEN  = GRATUIT sans limite + WongoPro Exam
    PREMIUM = toutes les fenêtres / modules
    =================================================================== */
 (function(){
 window.WGP_FORMULES = {
   basic: {
     id: "basic",
-    nom: "BASIC",
-    label: "Basic",
-    desc: "Organisation et administration",
-    long: "Emplois du temps, organisation de l'établissement et administration.",
-    color: "#3b82f6",
-    features: ["Organisation (emplois du temps, classes, personnel)","Administration (établissement, comptes, documents de base)"],
+    nom: "GRATUIT",
+    label: "Gratuit",
+    desc: "Emplois du temps (10 maximum)",
+    long: "Création gratuite de 10 emplois du temps maximum. Au-delà : offre MOYEN ou PREMIUM.",
+    color: "#16a34a",
+    maxEdt: 10,
+    features: ["Emplois du temps : 10 maximum (organisation, classes, personnel)","Administration de base (établissement, comptes)"],
     groups: ["Organisation","Mes classes","Administration"]
   },
   moyen: {
@@ -5914,7 +5924,7 @@ window.WGP_FORMULES = {
     nom: "MOYEN",
     label: "Moyen",
     desc: "Organisation, administration et WongoPro Exam",
-    long: "BASIC + organisation des examens blancs (WongoPro Exam).",
+    long: "GRATUIT sans limite d'emplois du temps + organisation des examens blancs (WongoPro Exam).",
     color: "#8b5cf6",
     features: ["Organisation","Administration","WongoPro Exam (examens blancs)"],
     groups: ["Organisation","Mes classes","Administration","WongoPro Exam"]
@@ -6358,7 +6368,7 @@ const sel2=(id,L,cur)=>`<select id="${id}">${L.map(x=>`<option ${x===cur?"select
 
 function statut(x,f){const a=f.abo[x.id],t=today();
  if(!x.actif)return{k:"off",t:"Suspendu"};if(x.demo)return{k:"demo",t:"Démo"};
- if(!a||!a.fin)return{k:"demo",t:"Non activée"};
+ if(!a||!a.fin){const _f=String((a&&(a.formule||a.plan))||x.formule||"").toLowerCase();if(_f==="basic")return{k:"ok",t:"Gratuit"};return{k:"demo",t:"Non activée"}};
  if(a.fin<t)return{k:"off",t:"Expiré"};if(a.fin<=addM(t,0).slice(0,8)+"99"&&a.fin<=ds(new Date(Date.now()+30*864e5)))return{k:"warn",t:"Expire bientôt"};
  return{k:"ok",t:"À jour"}}
 
@@ -6425,7 +6435,7 @@ ${["basic","moyen","premium"].map(k=>{const F=WGP_FORMULES[k],t=(tf[k]||{});retu
 <div class="pl-row" style="margin-top:10px"><button class="btn g" onclick="finTarifSave()">Enregistrer les tarifs</button></div></div>`;
  return form+(exp.length?`<div class="card" style="border-color:#f59e0b"><b>⚠ ${exp.length} espace(s) expiré(s) encore actif(s) :</b> ${exp.map(x=>x.nom).join(", ")}. <button class="btn g" onclick="finSuspExp()">Suspendre les espaces expirés</button></div>`:"")+
  `<div class="card"><h3>Abonnements des établissements</h3><div class="tw"><table><tr><th>Établissement</th><th>Offre</th><th>Période</th><th class="n">Montant</th><th>Valable jusqu'au</th><th>Statut</th><th>Actions</th></tr>${D.map(x=>{const ab=f.abo[x.id]||{},s=statut(x,f);
-  const ff=(ab.formule||ab.plan||"premium"),FN=({basic:"BASIC",moyen:"MOYEN",premium:"PREMIUM"}[ff]||ff.toUpperCase());
+  const ff=(ab.formule||ab.plan||"premium"),FN=({basic:"GRATUIT",moyen:"MOYEN",premium:"PREMIUM"}[ff]||ff.toUpperCase());
   return`<tr><td><b>${x.nom}</b><div class="mu">${x.ville||""}</div><div class="mu">N° de série : <b>${window.wgpSerieOf?wgpSerieOf(x.id):""}</b></div></td><td><b style="color:${({basic:"#3b82f6",moyen:"#8b5cf6",premium:"#b45309"}[ff]||"#333")}">${FN}</b></td><td>${ab.periode||"–"}</td><td class="n">${ab.montant?fm(ab.montant):"–"}</td><td>${ab.fin?pxD(ab.fin):"–"}</td><td><span class="pl-b ${s.k}">${s.t}</span></td><td style="white-space:nowrap"><button class="btn" onclick="finPay('${x.id}')">${x.actif?"Paiement / renouveler":"Réactiver"}</button> <button class="btn g" onclick="finFormule('${x.id}')">Formule</button> ${x.actif?`<button class="btn g" onclick="platToggle('${x.id}')">Suspendre</button>`:""}</td></tr>`}).join("")||`<tr><td colspan="6" class="mu">Aucun établissement</td></tr>`}</table></div>
  ${tarifCard}<p class="mu">Un espace suspendu n'est plus accessible à ses utilisateurs. Le paiement d'un abonnement l'active ou le réactive et prolonge sa date de fin. « Offert / gratuit » permet d'activer sans montant (offre, démonstration prolongée).</p></div>`}
 
@@ -6590,12 +6600,13 @@ window.finPrevDel=id=>{loadRegistry();const f=F();f.prev=f.prev.filter(p=>p.id!=
 
 <script>
 /* ===== WonGoPro · verrous d'activation (BASIC / MOYEN / PREMIUM non activés) =====
-   BASIC   : emplois du temps limités à l'impression
-   MOYEN   : idem + WonGoPro Exam verrouillé
+   GRATUIT (id « basic ») : 10 emplois du temps maximum, impression libre, aucune activation requise
+   MOYEN   : emplois du temps illimités + WonGoPro Exam verrouillé tant que non activé
    PREMIUM : idem + WonGoPro Exam verrouillé + inscription limitée à 5 élèves
    Activation : l'administrateur enregistre le paiement (date « Valable jusqu'au »). */
 (function(){
 var FREE_MAX=5;
+var FREE_EDT_MAX=10; /* offre GRATUIT : nombre maximum d'emplois du temps (grilles de classe) */
 var td=function(){return new Date().toISOString().slice(0,10)};
 var esc=function(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})};
 function reg(){try{loadRegistry()}catch(e){}return window.REGISTRY||(typeof REGISTRY!=="undefined"?REGISTRY:{etabs:[]})}
@@ -6615,7 +6626,7 @@ function lic(){
     if(!e||e.demo)return{off:true};
     var ab=((R.fin||{}).abo||{})[e.id]||{};
     var f=String(ab.formule||ab.plan||e.formule||e.plan||"premium").toLowerCase();
-    return{off:false,id:e.id,etab:e,ab:ab,f:f,active:!!(ab.fin&&ab.fin>=td())}
+    return{off:false,id:e.id,etab:e,ab:ab,f:f,free:f==="basic",active:!!(ab.fin&&ab.fin>=td())}
   }catch(x){return{off:true}}
 }
 function fname(f){return(window.WGP_FORMULES&&WGP_FORMULES[f]&&WGP_FORMULES[f].nom)||String(f).toUpperCase()}
@@ -6631,6 +6642,7 @@ window.wgpShowActivate=function(reason){
   var R=reg(),c=((R.fin||{}).contact)||{},serie=wgpSerieOf(L.id);
   var why={exam:"WonGoPro Exam est verrouillé tant que l’offre n’est pas activée.",
     students:"Vous avez atteint la limite de l’essai ("+FREE_MAX+" élèves). Activez votre offre pour inscrire tous vos élèves.",
+    edtlimit:"Offre GRATUIT : la limite de "+FREE_EDT_MAX+" emplois du temps est atteinte. Passez à MOYEN ou PREMIUM pour créer les emplois du temps de toutes vos classes.",
     edt:"L’impression complète des emplois du temps est réservée aux établissements dont l’offre est activée."}[reason]||"Votre offre n’est pas encore activée : certaines fonctions sont limitées.";
   var old=document.getElementById("wgp-act-modal");if(old)old.remove();
   var cp=function(v){return v?'<button class="btn g" style="margin-left:8px;padding:3px 10px" onclick="navigator.clipboard&&navigator.clipboard.writeText(\''+esc(v)+'\');toast(\'Copié\')">Copier</button>':""};
@@ -6638,9 +6650,9 @@ window.wgpShowActivate=function(reason){
   var box=document.createElement("div");box.id="wgp-act-modal";
   box.innerHTML='<div style="position:fixed;inset:0;background:rgba(13,34,80,.5);z-index:100000;display:flex;align-items:center;justify-content:center;padding:16px" onclick="if(event.target===this)this.remove()">'
   +'<div style="background:#fff;border-radius:16px;max-width:520px;width:100%;max-height:92vh;overflow:auto;padding:24px;box-shadow:0 20px 50px rgba(0,0,0,.28);font-size:14px;color:#1c2b4a">'
-  +'<h2 style="margin:0 0 6px;font-size:20px;color:#0d2250">Activer mon offre '+esc(fname(L.f))+'</h2>'
+  +'<h2 style="margin:0 0 6px;font-size:20px;color:#0d2250">'+(L.f==="basic"?"Passer à l’offre MOYEN ou PREMIUM":"Activer mon offre "+esc(fname(L.f)))+'</h2>'
   +'<p style="margin:0 0 14px;color:#55627f">'+esc(why)+'</p>'
-  +'<div style="border:1px solid #e3e8f2;border-radius:12px;padding:12px 14px;margin-bottom:12px"><div>Prix de l’offre : <b>'+esc(price(L.f))+'</b></div>'
+  +'<div style="border:1px solid #e3e8f2;border-radius:12px;padding:12px 14px;margin-bottom:12px">'+(L.f==="basic"?'<div>MOYEN : <b>'+esc(price("moyen"))+'</b></div><div>PREMIUM : <b>'+esc(price("premium"))+'</b></div>':'<div>Prix de l’offre : <b>'+esc(price(L.f))+'</b></div>')
   +'<div style="margin-top:8px">Numéro de dépôt Airtel Money : <b>'+esc(c.depot||"non communiqué")+'</b>'+cp(c.depot)+'</div></div>'
   +'<div style="background:#fff8e1;border:1px solid #f0d98a;border-radius:12px;padding:12px 14px;margin-bottom:12px">'
   +'<b>Veuillez appeler l’administrateur avant de faire le dépôt.</b>'
@@ -6651,6 +6663,9 @@ window.wgpShowActivate=function(reason){
   +'<div style="text-align:right"><button class="btn g" onclick="document.getElementById(\'wgp-act-modal\').remove()">Fermer</button></div></div></div>';
   document.body.appendChild(box);
 };
+
+/* offre GRATUIT : nombre maximum d'emplois du temps (null = illimité) */
+window.wgpEdtLimit=function(){var L=lic();return(L.off||L.f!=="basic")?null:FREE_EDT_MAX};
 
 /* verrou WonGoPro Exam (MOYEN et PREMIUM non activés) */
 window.wgpLocked=function(what){
@@ -6683,7 +6698,7 @@ function mask(sh){
 }
 window.addEventListener("beforeprint",function(){
   var L=lic(),sheets=[].slice.call(document.querySelectorAll(".edt-sheet"));
-  if(L.off||L.active||!sheets.length)return;
+  if(L.off||L.active||L.free||!sheets.length)return;
   var ab=aboW(L.id),ch=false;ab.free=ab.free||{};
   sheets.forEach(function(sh){
     var k=(sh.getAttribute("data-k")||"").split(":"),typ=k.shift(),v=k.join(":"),free=false;
@@ -6707,7 +6722,7 @@ window.addEventListener("afterprint",function(){
 /* bandeau « Activer mon offre » (espace Direction) */
 function banner(){
   var b=document.getElementById("wgp-act-bar"),L=lic(),show=false;
-  try{show=!L.off&&!L.active&&typeof role!=="undefined"&&role==="direction"}catch(e){}
+  try{show=!L.off&&!L.active&&!L.free&&typeof role!=="undefined"&&role==="direction"}catch(e){}
   if(!show){if(b)b.remove();return}
   if(!b){
     b=document.createElement("div");b.id="wgp-act-bar";
