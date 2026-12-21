@@ -9214,4 +9214,84 @@ b.onclick=function(){try{if(window.Notification&&Notification.permission==="defa
 document.head.appendChild(st);document.body.appendChild(b);setInterval(maj,2000);
 })();
 </script>
+<script id="wgp-parent-v2">
+/* Espace parent : disposition de la maquette + alertes */
+(function(){
+const esc=v=>wgpE(v==null?"":v);
+const key=d=>"wgp_ack_"+((d.famille||{}).id||"");
+const acks=d=>{try{return JSON.parse(localStorage.getItem(key(d))||"[]")}catch(e){return[]}};
+window.wgpAck=function(ids){const s=window.__wgpPE;if(!s)return;try{localStorage.setItem(key(s.d),JSON.stringify([...new Set(acks(s.d).concat(ids.map(decodeURIComponent)))]))}catch(e){}wgpParentDraw()};
+const enc=a=>"["+a.map(x=>"'"+encodeURIComponent(x).replace(/'/g,"%27")+"'").join(",")+"]";
+function collect(d,k){
+  const p=k.pub||{},seen=acks(d),crit=[],todo=[];
+  wgpConvList(d).filter(c=>c.sid===k.id&&["envoyee","vue","nouvelle_date"].includes(c.statut)).forEach(c=>
+    (c.urgence==="urgent"?crit:todo).push({type:"convocation",txt:c.objet||c.motif||"Convocation de l’établissement",date:c.date,tab:"conv",id:"c"+c.id}));
+  ((p.abs&&p.abs.evts)||[]).forEach((a,n)=>{
+    const id=k.id+"|a|"+(a.k||a.date+"|"+n),J=a.st!=="R"&&!a.just?wgpJustFind(d,k,a):null;
+    if(a.st==="R"){if(!seen.includes(id))todo.push({type:"retard",txt:"Retard",date:a.date,tab:"vie",id,ack:1})}
+    else if(!a.just&&!(J&&(J.statut==="attente"||J.statut==="accepte")))todo.push({type:"absence",txt:"Absence non justifiée",date:a.date,tab:"vie",id})});
+  /* infractions : attend k.pub.inf = [{id,date,motif,sanc,clos}] envoyé par l'établissement */
+  (p.inf||[]).forEach((x,n)=>{if(x.clos)return;
+    const id=k.id+"|i|"+(x.id||x.date+"|"+x.motif+"|"+n),grave=/bagarre|violence/i.test(x.motif)||/exclusion temporaire|conseil de discipline/i.test(x.sanc||"");
+    const o={type:/t[ée]l[ée]phone/i.test(x.motif)?"téléphone":/tenue/i.test(x.motif)?"tenue":"discipline",txt:x.motif+(x.sanc?" · "+x.sanc:""),date:x.date,tab:"vie",id,ack:1,vu:seen.includes(id)};
+    if(grave)crit.push(o);else if(!o.vu)todo.push(o)});
+  if(p.cond!=null&&p.cond<10&&!seen.includes(k.id+"|cond|"+p.cond))todo.push({type:"conduite",txt:"Conduite : "+p.cond+"/20",tab:"vie",id:k.id+"|cond|"+p.cond,ack:1});
+  return{crit,todo};
+}
+const go=t=>"wgpParentGo(null,'"+t+"')";
+function alerts(d,k){
+  const{crit,todo}=collect(d,k);let h="";
+  crit.forEach(c=>{h+='<div class="v2-crit'+(c.vu?' vu':'')+'"><div class="v2-ic">'+wgpIc("alert",30)+'</div><div class="v2-tx"><h2>'+(c.type==="convocation"?"Convocation urgente":"Alerte discipline : incident grave")+' <em>Critique</em></h2><p>'+esc(c.txt)+(c.date?' · '+esc(wgpDateFr(c.date)):'')+'</p></div><div class="v2-btns"><button onclick="'+go(c.tab)+'">Voir le détail</button><button class="w" onclick="'+go("msg")+'">Contacter le Proviseur</button>'+(c.ack&&!c.vu?'<button onclick="wgpAck('+enc([c.id])+')">J’ai pris connaissance</button>':'')+'</div></div>'});
+  if(todo.length){const ids=todo.filter(t=>t.ack).map(t=>t.id);
+    h+='<div class="v2-todo"><div class="v2-head"><h2>'+wgpIc("alert",18)+' '+todo.length+(todo.length>1?" actions requises":" action requise")+'</h2>'+(ids.length?'<button onclick="wgpAck('+enc(ids)+')">Tout marquer comme lu</button>':'')+'</div>'
+    +todo.map(t=>'<div class="v2-row"><span>'+esc(t.txt)+(t.date?' · '+esc(wgpDateFr(t.date)):'')+'</span><span>'+(t.ack?'<button onclick="wgpAck('+enc([t.id])+')">J’ai pris connaissance</button>':'<button class="r" onclick="'+go(t.tab)+'">'+(t.type==="absence"?"Justifier":"Répondre")+'</button>')+'</span></div>').join("")+'</div>'}
+  return h;
+}
+window.wgpDashHTML=function(d,k){
+  const nx=wgpNext(d,k),ts=wgpTrims(k),t=ts.length?ts[ts.length-1]:null,last=t?k.pub.trims[t]:null,A=k.pub&&k.pub.abs,ev=(A&&A.evts)||[];
+  const nbR=ev.filter(a=>a.st==="R").length,nj=ev.filter(a=>a.st!=="R"&&!a.just).length;
+  const kpi=(c,l,v,s)=>'<div class="v2-kpi '+c+'"><small>'+l+'</small><b>'+v+'</b><span>'+s+'</span></div>';
+  return alerts(d,k)+'<div class="v2-kpis">'
+   +kpi("a","Prochain cours",nx?esc(nx.r.txt):"–",nx?esc(nx.jour)+' · '+esc(nx.r.h):"Emploi du temps non publié")
+   +kpi("b","Moyenne générale",last?wgpN(last.gen)+" / 20":"–",last?"Classement : "+esc(last.rang||"–"):"Bulletin non disponible")
+   +kpi("c","Absences & retards",A?ev.length-nbR:"–",A?nbR+" retard(s) · "+nj+" non justifiée(s)":"Non publié")+'</div>'
+   +'<div class="modules">'+[["chart","Notes &amp; bulletins","Moyennes par trimestre","notes"],["cal","Emploi du temps","Planning de la semaine","edt"],["check","Vie scolaire","Absences &amp; justificatifs","vie"],["book","Cahier de textes","Travail à faire","cdt"],["book","Ressources","Exercices PDF","ressources"],["card","Frais de scolarité","Paiements &amp; reçus","frais"],["speaker","Annonces","Infos de l’établissement","ann",wgpNonLus(d)>0],["msg","Messages","Proviseur, censeur, secrétaire","msg",wgpMsgNL(d)>0],["clip","Convocations","Rendez-vous avec l’école","conv",(+d.conv_a_traiter||0)>0]].map(m=>wgpModule(...m)).join("")+'</div>'
+   +'<div class="grid-2">'+wgpSec("Dernières notes",["notes","Tout voir"],last?(last.mat||[]).slice(0,5).map(m=>wgpLi(esc(m.m),'Trimestre '+esc(t)+' · Coefficient '+esc(m.c),'<span class="note-badge'+wgpCl(m.v)+'">'+wgpN(m.v)+'</span>')).join(""):wgpBulNon(k))
+   +wgpSec("Travail à faire",["cdt","Tout voir"],wgpTravail(d,k,4))
+   +wgpSec("Emploi du temps du jour",["edt","Semaine"],wgpEdtJour(d,k))
+   +wgpSec("Absences &amp; retards",["vie","Tout voir"],ev.length?wgpAbsList(d,k,4,false):'<p class="muted-p">'+(A?"Aucune absence ni retard enregistré.":"Non publié pour le moment.")+'</p>')+'</div>'
+   +'<button class="v2-fab noprint" onclick="'+go("msg")+'">Enseignants</button>';
+};
+const s=document.createElement("style");s.textContent=`
+@P{--bg:#f4f6fa;--radius:16px;font-family:Inter,system-ui,sans-serif}
+@P .header{background:linear-gradient(135deg,#0b1c38,#152c54);padding:16px 32px}
+@P .container:not(.wide){max-width:1280px;margin:32px auto 0;padding:0 24px 80px}
+@P .v2-crit{display:flex;flex-wrap:wrap;gap:20px;align-items:center;background:linear-gradient(135deg,#450a0a,#991b1b);color:#fff;border-radius:16px;padding:26px 28px;margin-bottom:24px;box-shadow:0 12px 40px -8px rgba(239,68,68,.55);animation:v2p 2.2s ease-in-out infinite}
+@P .v2-crit.vu{animation:none;padding:16px 20px}
+@keyframes v2p{50%{box-shadow:0 0 0 5px rgba(239,68,68,.3),0 14px 48px -6px rgba(239,68,68,.75)}}
+@media(prefers-reduced-motion:reduce){@P .v2-crit{animation:none}}
+@P .v2-ic{width:62px;height:62px;border-radius:16px;background:#fbbf24;color:#450a0a;display:grid;place-items:center}
+@P .v2-tx{flex:1;min-width:240px}@P .v2-tx h2{font-size:20px;margin:0}@P .v2-tx p{color:#fecaca;margin:6px 0 0}
+@P .v2-tx em{font-style:normal;font-size:11px;background:#fbbf24;color:#450a0a;padding:4px 10px;border-radius:6px;text-transform:uppercase}
+@P .v2-btns{display:flex;gap:10px;flex-wrap:wrap}
+@P .v2-btns button{height:42px;padding:0 18px;border-radius:11px;border:1px solid #fff5;background:#fff1;color:#fff;font-weight:700;cursor:pointer}
+@P .v2-btns .w{background:#fff;color:#7f1d1d}
+@P .v2-todo{background:linear-gradient(135deg,#fff1f4,#fff7e6);border:1px solid #ef444438;border-left:4px solid #ef4444;border-radius:16px;padding:16px 22px;margin-bottom:24px;color:#7f1d2d}
+@P .v2-head,@P .v2-row{display:flex;justify-content:space-between;align-items:center;gap:12px}@P .v2-head h2{font-size:15px;margin:0}
+@P .v2-row{border-top:1px solid #ef444422;padding-top:8px;margin-top:8px;font-size:13px}
+@P .v2-todo button{min-height:34px;padding:0 12px;border-radius:10px;border:1px solid #ef44444d;background:#fff;color:#b91c1c;font-weight:600;cursor:pointer}
+@P .v2-todo button.r{background:#ef4444;color:#fff}
+@P .v2-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-bottom:32px}
+@P .v2-kpi{display:flex;flex-direction:column;gap:6px;padding:22px 24px;border-radius:16px;color:#fff;min-height:125px}
+@P .v2-kpi b{font-size:26px}@P .v2-kpi small,@P .v2-kpi span{opacity:.85}
+@P .v2-kpi.a{background:linear-gradient(135deg,#0f2547,#1e3a8a)}@P .v2-kpi.a b{color:#fbbf24}@P .v2-kpi.b{background:linear-gradient(135deg,#2563eb,#3b82f6)}@P .v2-kpi.c{background:linear-gradient(135deg,#dc2626,#ef4444)}
+@P .modules{display:grid;grid-template-columns:repeat(6,1fr);gap:16px;margin-bottom:36px}
+@P .module-card{padding:20px 14px;border-radius:16px;text-align:center}@P .module-card h3{font-size:14px}@P .module-card p{font-size:12px}
+@P .grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+@P .v2-fab{position:fixed;right:24px;bottom:24px;background:#0f2547;color:#fff;border:0;border-radius:99px;padding:14px 22px;font-weight:700;cursor:pointer;box-shadow:0 8px 24px #0f254766}
+@media(max-width:1000px){@P .modules{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:640px){@P .v2-kpis,@P .grid-2{grid-template-columns:1fr}@P .modules{grid-template-columns:repeat(2,1fr)}@P .v2-row,@P .v2-head{flex-wrap:wrap}@P .header{padding:12px}}
+`.replace(/@P/g,"#wgp-parent");document.head.appendChild(s);
+})();
+</script>
 </body></html>
