@@ -2000,6 +2000,8 @@ function resetBusinessData(){
   YEAR="2026-2027";SALLES=32;CAP=60;MODE="snake";LABO=0;TERR=2;MAXJ=6;
   Object.assign(ETAB,{nom:"",province:"",ville:"",bp:"",tel:"",mail:"",chef:"Le Proviseur",devise:"",logo:"",cachet:"",sign:"",cens1:"",cens2:""});
   CL.length=0;
+  /* nouvel espace : retirer les enseignants de démonstration */
+  Object.keys(TOFF).forEach(k=>delete TOFF[k]);TCH0.forEach(t=>{TOFF[t[0]]=true});TCH=TADD.slice();
 }
 
 function loadEtab(id){
@@ -2070,7 +2072,7 @@ window.ceFillTarifs=async function(){
     if(!el) return;
     if(k==="basic"){el.innerHTML='<div class="cp-amt"><b>0 FCFA</b><span>/ gratuit</span></div>';el.hidden=false;return}
     const t=tf[k]||{};
-    const annuel=t.annuel||(k==="premium"?tf.annuel:0)||(WGP_TARIF_DEFAUT[k]&&WGP_TARIF_DEFAUT[k].annuel)||0;
+    const annuel=t.annuel??(k==="premium"?tf.annuel:undefined)??(WGP_TARIF_DEFAUT[k]&&WGP_TARIF_DEFAUT[k].annuel)??0;
     const mensuel=t.mensuel, semestriel=t.semestriel||(k==="premium"?tf.semestriel:0);
     const alt=[];
     if(fmt(mensuel)) alt.push("Mensuel : "+fmt(mensuel));
@@ -5242,7 +5244,7 @@ PVX.site=D=>{if(!WS)WS=wiClone(wiSite());const S=WS;
  return`${lgBgCard()}<div class="card"><h3>À propos</h3><textarea id="sc_ap" rows="9" style="width:100%">${wiX(S.apropos)}</textarea><p class="mu">Séparez les paragraphes par une ligne vide. Ce texte s’affiche sous le bandeau d’accueil, avant la liste des fonctionnalités (bandeau, fonctionnalités et arguments sont fixes).</p></div>
 <div class="card"><h3>Contact (affiché sur les pages publiques)</h3><div class="pl-row"><label>E-mail<br><input id="sc_mail" value="${wiX(S.contact.mail)}"></label><label>Téléphone<br><input id="sc_tel" value="${wiX(S.contact.tel)}"></label><label>Adresse<br><input id="sc_adr" value="${wiX(S.contact.adr)}"></label></div></div>
 <div class="card"><h3>FAQ (${S.faq.length})</h3>${S.faq.map((f,i)=>`<div style="border:1px solid #e3e8f3;border-radius:10px;padding:10px;margin-bottom:10px"><label class="pl-f">Question<br><input id="sc_q${i}" style="width:100%" value="${wiX(f.q)}"></label><label class="pl-f">Réponse<br><textarea id="sc_a${i}" rows="3" style="width:100%">${wiX(f.a)}</textarea></label><button class="btn g" onclick="wiDel('faq',${i})">Supprimer</button></div>`).join("")}<button class="btn g" onclick="wiAdd('faq')">+ Ajouter une question</button></div>
-<div class="card"><h3>Notre équipe (${S.team.length})</h3><p class="mu">Renseignez le nom et la photo de chaque membre ; sans nom, seule la fonction est affichée. Une photo carrée ou un portrait fonctionne le mieux (elle est recadrée au centre). Pensez à cliquer sur « Enregistrer ».</p>${S.team.map((m,i)=>`<div style="border:1px solid #e3e8f3;border-radius:10px;padding:10px;margin-bottom:10px"><div class="pl-row" style="margin-bottom:8px">${m.photo&&/^data:image\//.test(m.photo)?`<img src="${wiX(m.photo)}" style="width:56px;height:56px;border-radius:50%;object-fit:cover;border:2px solid #d4af37">`:`<div style="width:56px;height:56px;border-radius:50%;background:#eef2fb;color:#0b1f4d;display:flex;align-items:center;justify-content:center;font-weight:800">${wiX((m.nom||m.role||"?").trim().charAt(0).toUpperCase())}</div>`}<label class="btn g" style="cursor:pointer;display:inline-block">📷 ${m.photo?"Changer":"Ajouter"} la photo<input type="file" accept="image/*" hidden onchange="wiPhoto(${i},this)"></label>${m.photo?`<button class="btn g" onclick="wiNoPhoto(${i})">Retirer la photo</button>`:""}</div><div class="pl-row"><label class="pl-f">Nom<br><input id="sc_tn${i}" value="${wiX(m.nom)}"></label><label class="pl-f">Fonction<br><input id="sc_tr${i}" value="${wiX(m.role)}"></label></div><label class="pl-f">Présentation<br><textarea id="sc_tb${i}" rows="2" style="width:100%">${wiX(m.bio)}</textarea></label><button class="btn g" onclick="wiDel('team',${i})">Supprimer</button></div>`).join("")}<button class="btn g" onclick="wiAdd('team')">+ Ajouter un membre</button></div>
+<div class="card"><h3>Notre équipe (${S.team.length})</h3><p class="mu">Renseignez le nom et la photo de chaque membre ; sans nom, seule la fonction est affichée. Une photo carrée ou un portrait fonctionne le mieux (elle est recadrée au centre). Pensez à cliquer sur « Enregistrer ».</p>${S.team.map((m,i)=>`<div style="border:1px solid #e3e8f3;border-radius:10px;padding:10px;margin-bottom:10px"><div class="pl-row" style="margin-bottom:8px">${m.photo&&/^data:image\//.test(m.photo)?`<img src="${wiX(m.photo)}" style="width:56px;height:56px;border-radius:50%;object-fit:cover;border:2px solid #d4af37">`:`<div style="width:56px;height:56px;border-radius:50%;background:#eef2fb;color:#0b1f4d;display:flex;align-items:center;justify-content:center;font-weight:800">${wiX((m.nom||m.role||"?").trim().charAt(0).toUpperCase())}</div>`}<label class="btn g" style="cursor:pointer;display:inline-block">📷 ${m.photo?"Changer":"Ajouter"} la photo<input type="file" accept="image/*" hidden onchange="wiPhoto(${i},this)"></label>${m.photo?`<button class="btn g" onclick="wiNoPhoto(${i})">Retirer la photo</button>`:""}</div><div class="pl-row"><label class="pl-f">Nom<br><input id="sc_tn${i}" value="${wiX(m.nom)}"></label><label class="pl-f">Fonction<br><input id="sc_tr${i}" value="${wiX(m.role)}"></label></div><label class="pl-f">Présentation<br><textarea id="sc_tb${i}" rows="2" style="width:100%">${wiX(m.bio)}</textarea></label><button class="btn g" ${i?"":"disabled"} onclick="wiMove(${i},-1)">↑ Monter</button> <button class="btn g" ${i<S.team.length-1?"":"disabled"} onclick="wiMove(${i},1)">↓ Descendre</button> <button class="btn g" onclick="wiDel('team',${i})">Supprimer</button></div>`).join("")}<button class="btn g" onclick="wiAdd('team')">+ Ajouter un membre</button></div>
 <div class="pl-row"><button class="btn" onclick="wiSave()">Enregistrer</button><button class="btn g" onclick="wiRead();wiOpen('apropos')">Voir les pages publiques</button><button class="btn g" onclick="wiReset()">Rétablir le contenu par défaut</button></div>`};
 function wiRead(){if(!WS||!$("sc_ap"))return;WS.apropos=$("sc_ap").value;WS.contact={mail:$("sc_mail").value,tel:$("sc_tel").value,adr:$("sc_adr").value};
  WS.faq.forEach((f,i)=>{if($("sc_q"+i)){f.q=$("sc_q"+i).value;f.a=$("sc_a"+i).value}});
@@ -5260,9 +5262,15 @@ function wiPhoto(i,inp){const f=inp.files&&inp.files[0];inp.value="";if(!f)retur
  r.onerror=()=>toast("Lecture impossible");r.readAsDataURL(f)}
 function wiNoPhoto(i){wiRead();if(WS&&WS.team[i])WS.team[i].photo="";platDraw()}
 function wiAdd(k){wiRead();(k==="faq"?WS.faq:WS.team).push(k==="faq"?{q:"",a:""}:{nom:"",photo:"",role:"",bio:""});platDraw()}
+function wiMove(i,d){wiRead();const T=WS.team,j=i+d;if(j<0||j>=T.length)return;[T[i],T[j]]=[T[j],T[i]];platDraw()}
 function wiDel(k,i){wiRead();(k==="faq"?WS.faq:WS.team).splice(i,1);platDraw()}
 function wiSave(){wiRead();const S=wiClone(WS);S.faq=S.faq.filter(f=>f.q.trim()&&f.a.trim());S.team=S.team.filter(m=>(m.nom||m.role).trim());
- loadRegistry();REGISTRY.site=S;saveRegistry();WS=null;toast("Contenu enregistré");platDraw()}
+ loadRegistry();REGISTRY.site=S;saveRegistry();WS=null;toast("Contenu enregistré");platDraw();wiVerif(S)}
+async function wiVerif(S){const A=window.WGPSupabase,c=A&&A.ctx();if(!c||!c.admin){toast("Attention : contenu enregistré sur cet appareil seulement. Reconnectez-vous en administrateur.");return}
+ const sig=t=>JSON.stringify((t||[]).map(m=>[m.nom,m.role,m.bio,(m.photo||"").length]));
+ try{await A.flush();const r=await A.sb.from("plateforme_config").select("reglages").eq("id",1).maybeSingle();if(r.error)throw r.error;
+  const s=r.data&&r.data.reglages&&r.data.reglages.site;if(!s||sig(s.team)!==sig(S.team)){toast("Le serveur n'a PAS enregistré le contenu (droits Supabase sur plateforme_config).");return}
+  try{localStorage.removeItem("wgp_pub_t")}catch(e){}}catch(e){toast("Vérification impossible : "+(e.message||"erreur"))}}
 function wiReset(){if(!confirm("Rétablir les textes par défaut ?"))return;loadRegistry();delete REGISTRY.site;saveRegistry();WS=null;platDraw()}
 
 (function(){
@@ -6426,9 +6434,9 @@ function finAbo(D,f){const t=today(),ed=PSX.fa?D.find(x=>x.id===PSX.fa):null,a=e
 <p class="mu">Montants indicatifs (FCFA) utilisés pour pré-remplir les paiements. Modifiables à tout moment.</p>
 <div class="tw"><table><tr><th>Formule</th><th class="n">Mensuel</th><th class="n">Semestriel</th><th class="n">Annuel</th></tr>
 ${["basic","moyen","premium"].map(k=>{const F=WGP_FORMULES[k],t=(tf[k]||{});return`<tr><td><b style="color:${F.color}">${F.nom}</b><div class="mu">${F.desc}</div></td>
-<td class="n"><input id="ft_${k}_m" type="number" min="0" value="${t.mensuel||""}" style="width:110px"></td>
-<td class="n"><input id="ft_${k}_s" type="number" min="0" value="${t.semestriel||tf.semestriel||""}" style="width:110px"></td>
-<td class="n"><input id="ft_${k}_a" type="number" min="0" value="${t.annuel||(k==="premium"?tf.annuel:0)||(window.WGP_TARIF_DEFAUT?WGP_TARIF_DEFAUT[k].annuel:"")}" style="width:110px"></td></tr>`}).join("")}
+<td class="n"><input id="ft_${k}_m" type="number" min="0" value="${t.mensuel??""}" style="width:110px"></td>
+<td class="n"><input id="ft_${k}_s" type="number" min="0" value="${t.semestriel??(k==="premium"?tf.semestriel:"")??""}" style="width:110px"></td>
+<td class="n"><input id="ft_${k}_a" type="number" min="0" value="${t.annuel??(k==="premium"?tf.annuel:undefined)??(window.WGP_TARIF_DEFAUT?WGP_TARIF_DEFAUT[k].annuel:"")}" style="width:110px"></td></tr>`}).join("")}
 </table></div>
 <div class="pl-row" style="margin-top:12px"><label>Numéro de dépôt Airtel Money<br><input id="ft_depot" value="${(f.contact&&f.contact.depot)||""}" style="width:190px" placeholder="Ex. 074 00 00 00"></label><label>Numéro d'appel de l'administrateur<br><input id="ft_appel" value="${(f.contact&&f.contact.appel)||""}" style="width:190px" placeholder="Ex. 074 00 00 00"></label></div>
 <p class="mu">Ces deux numéros s'affichent aux établissements dans « Activer mon offre ».</p>
@@ -6515,8 +6523,9 @@ window.finTarifSave=async()=>{
         depot: f.contact.depot,
         appel: f.contact.appel,
         tarifs: f.tarif
-      }).eq("id", 1);
+      }).eq("id", 1).select("id").then(r=>(!r.error && !(r.data||[]).length) ? {error:{message:"le serveur a refusé la modification (droits Supabase ou ligne plateforme_config absente)"}} : r);
       if(error) throw error;
+      try{localStorage.removeItem("wgp_pub_t")}catch(e){}
       await WGPSupabase.refreshAdmin();
       loadRegistry();
       toast("Tarifs et numéros enregistrés");
@@ -6529,7 +6538,7 @@ window.finTarifSave=async()=>{
     toast("Erreur : "+(err.message||"impossible d'enregistrer les tarifs"));
     return;
   }
-  toast("Tarifs de référence enregistrés");
+  toast("Attention : tarifs enregistrés sur cet appareil seulement. Reconnectez-vous en administrateur.");
   platDraw();
   try{ if(typeof ceFillTarifs==="function") ceFillTarifs(); }catch(e){}
 };
