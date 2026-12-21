@@ -2077,7 +2077,7 @@ window.ceFillTarifs=async function(){
     const alt=[];
     if(fmt(mensuel)) alt.push("Mensuel : "+fmt(mensuel));
     if(fmt(semestriel)) alt.push("Semestriel : "+fmt(semestriel));
-    el.innerHTML=`<div class="cp-amt"><b>${fmt(annuel)}</b><span>/ an</span></div>`+(alt.length?`<div class="cp-alt">${alt.join(" · ")}</div>`:"");
+    el.innerHTML=`<div class="cp-amt"><b>${fmt(annuel)||"0 FCFA"}</b><span>/ an</span></div>`+(alt.length?`<div class="cp-alt">${alt.join(" · ")}</div>`:"");
     el.hidden=false;
   });
 };
@@ -4992,7 +4992,7 @@ PVX.geo=D=>{let rows="";
  return`<div class="card"><h3>Établissements par province et par ville</h3><div class="tw"><table><tr><th>Province</th><th>Ville</th><th>Établissements</th><th>Élèves</th></tr>${rows}</table></div></div>`};
 PVX.param=D=>{const a=REGISTRY.admin||{};
  return`<div class="card"><h3>Compte administrateur</h3><p class="mu">Identifiant : <b>${a.id||""}</b></p><div class="pl-row"><label>Mot de passe actuel<br><input id="pa_o" type="password"></label><label>Nouveau mot de passe<br><input id="pa_n" type="password"></label><label>Confirmer<br><input id="pa_c" type="password"></label><button class="btn" onclick="platPwd()">Changer le mot de passe</button></div></div>
-<div class="card"><h3>Sauvegarde de la plateforme</h3><p class="mu">Un seul fichier contient la liste des établissements et toutes leurs données (comptes et mots de passe chiffrés compris). Conservez-le en lieu sûr.</p><button class="btn" onclick="platExport()">Exporter la sauvegarde</button> <label class="btn g" style="cursor:pointer;display:inline-block">Restaurer une sauvegarde<input type="file" accept=".json,application/json" hidden onchange="platImport(this)"></label></div>
+<div class="card"><h3>Sauvegarde de la plateforme</h3><p class="mu">Un seul fichier contient les tables de l’application, la liste des comptes (sans les mots de passe) et les fichiers téléversés. La restauration ne remet que les données principales des établissements existants. Conservez ce fichier en lieu sûr.</p><button class="btn" onclick="platExport()">Exporter la sauvegarde</button> <label class="btn g" style="cursor:pointer;display:inline-block">Restaurer une sauvegarde<input type="file" accept=".json,application/json" hidden onchange="platImport(this)"></label></div>
 <div class="card"><h3>À savoir</h3><p class="mu">Dans cette version, les données sont stockées dans le navigateur de cet appareil. Le compte administrateur protège l’accès à l’interface, mais la vraie sécurité viendra avec la base de données en ligne.</p></div>`};
 /* ===== Onglet « Directions » : créateurs des comptes direction + téléphone ===== */
 const plxEsc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -5129,10 +5129,19 @@ function platPwd(){const a=REGISTRY.admin;if(!a)return;const o=$("pa_o").value,n
  if(n.length<6){toast("Nouveau mot de passe : 6 caractères minimum");return}
  if(n!==c){toast("Les mots de passe ne correspondent pas");return}
  a.h=hash(n);saveRegistry();toast("Mot de passe modifié");platDraw()}
-function platExport(){loadRegistry();const B={app:"WonGoPro",version:1,date:new Date().toISOString(),registry:REGISTRY,etabs:{}};
+async function platExport(){loadRegistry();const B={app:"WonGoPro",version:1,date:new Date().toISOString(),registry:REGISTRY,etabs:{}};
  REGISTRY.etabs.forEach(e=>{try{const r=WGPStore.get(etabKey(e.id));if(r)B.etabs[e.id]=r}catch(x){}});
+ const A=window.WGPSupabase,c=A&&A.ctx();let manque=0;
+ if(A){
+  if(!c||!c.admin){toast("Export annulé : reconnectez-vous en administrateur (en ligne).");return}
+  try{toast("Export complet en cours…");await A.flush();
+   const r=await A.sb.rpc("admin_export_tout");if(r.error)throw r.error;B.complet=r.data;
+   for(const f of B.complet.fichiers){try{const d=await A.sb.storage.from(f.bucket).download(f.nom);if(d.error)throw d.error;
+     f.contenu=await new Promise((ok,ko)=>{const l=new FileReader();l.onload=()=>ok(l.result);l.onerror=ko;l.readAsDataURL(d.data)})}catch(x){manque++;console.warn("fichier non exporté",f.nom,x)}}
+  }catch(x){toast("Export impossible : "+(x.message||"erreur"));return}
+ }
  const bl=new Blob([JSON.stringify(B)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(bl);a.download="wongopro-sauvegarde-"+new Date().toISOString().slice(0,10)+".json";
- document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);toast("Sauvegarde exportée")}
+ document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);toast(manque?"Sauvegarde INCOMPLÈTE : "+manque+" fichier(s) non exporté(s)":"Sauvegarde exportée")}
 function platImport(inp){const f=inp.files&&inp.files[0];if(!f)return;const r=new FileReader();
  r.onload=()=>{try{const B=JSON.parse(r.result);if(!B||B.app!=="WonGoPro"||!B.registry||!Array.isArray(B.registry.etabs))throw 0;
   if(!confirm("Restaurer cette sauvegarde ("+B.registry.etabs.length+" établissement(s)) ? Les données actuelles de la plateforme seront remplacées."))return;
@@ -6641,7 +6650,7 @@ function lic(){
 function fname(f){return(window.WGP_FORMULES&&WGP_FORMULES[f]&&WGP_FORMULES[f].nom)||String(f).toUpperCase()}
 function price(f){
   var R=reg(),t=((R.fin||{}).tarif||{})[f]||{},d=(window.WGP_TARIF_DEFAUT&&WGP_TARIF_DEFAUT[f])||{};
-  var a=t.annuel||d.annuel||0;return a?Number(a).toLocaleString("fr-FR")+" FCFA par an":"selon le tarif communiqué par l’administrateur"
+  var a=t.annuel??d.annuel;return a!=null?Number(a).toLocaleString("fr-FR")+" FCFA par an":"selon le tarif communiqué par l’administrateur"
 }
 function msg(t){try{toast(t)}catch(e){}}
 
