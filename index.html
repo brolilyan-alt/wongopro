@@ -1361,9 +1361,10 @@ const avgS=(s,m,t)=>{const a=(s.notes[m]||{})[t]||[];if(!a.length||noteIsNC(a)||
 const CCOEF=1,CCOL={};
 const cnm=(s,t)=>{const v=s.cnm&&s.cnm[t];return typeof v==="number"&&isFinite(v)?v:NaN};
 const ccol=(c,t)=>{const o=CCOL[c];const v=o&&o[t];return typeof v==="number"&&isFinite(v)?v:NaN};
-const condAuto=(s,t)=>Math.max(0,20-s.inf.filter(x=>x.t===t).reduce((a,x)=>a+x.pts,0));
-const cond=(s,t)=>{const v=cnm(s,t);if(!isNaN(v))return v;const cv=ccol(s.classe,t);return isNaN(cv)?condAuto(s,t):cv};
-const avgT=(s,t)=>{let n=0,d=0;SUB.forEach(([m])=>{const c=coef(s,m),v=avgS(s,m,t);if(c&&!isNaN(v)){n+=v*c;d+=c}});if(d){const cv=cnm(s,t),col=ccol(s.classe,t),off=!isNaN(cv)?cv:!isNaN(col)?col:NaN;if(!isNaN(off)){n+=off*CCOEF;d+=CCOEF}}return d?n/d:NaN};
+const condBase=()=>{const v=ETAB.condBase;return typeof v==="number"&&v>=0&&v<=20?v:16};
+const condAuto=(s,t)=>{const c=ccol(s.classe,t);return Math.max(0,Math.round(((isNaN(c)?condBase():c)-s.inf.filter(x=>x.t==t).reduce((a,x)=>a+x.pts,0))*100)/100)};
+const cond=(s,t)=>{const v=cnm(s,t);return isNaN(v)?condAuto(s,t):v};
+const avgT=(s,t)=>{let n=0,d=0;SUB.forEach(([m])=>{const c=coef(s,m),v=avgS(s,m,t);if(c&&!isNaN(v)){n+=v*c;d+=c}});if(d){n+=cond(s,t)*CCOEF;d+=CCOEF}return d?n/d:NaN};
 const mates=s=>ST.filter(x=>x.classe===s.classe&&x.actif);
 const rank=(s,t)=>{if(isNC(s,t)||isNaN(avgT(s,t)))return null;const pool=mates(s).filter(x=>!isNC(x,t)&&!isNaN(avgT(x,t)));return pool.filter(x=>avgT(x,t)>avgT(s,t)).length+1};
 const rankPool=(s,t)=>mates(s).filter(x=>!isNC(x,t)&&!isNaN(avgT(x,t))).length;
@@ -2487,7 +2488,7 @@ function bullHTML(s,t){const code=issue("bull"+t,s.id),dc=(DEC[s.id]||{})[t]||{}
  let tc=0,tp=0,tabs=0;const RW={};
  subs.forEach(([n])=>{const c=coef(s,n),v=avgS(s,n,t),nc=noteIsNC((s.notes[n]||{})[t]||[])||isNC(s,t),ab=APP.filter(a=>a.sid===s.id&&a.mat===n&&a.st==="A"&&trimOf(a.date)===t).length;if(!isNaN(v)){tc+=c;tp+=v*c}tabs+=ab;
   RW[n]=`<tr><td class="l"><b>${n}</b></td><td>${nc?"NC":bSt(v)}</td><td>${nc?"<b>NC</b>":bV(v)}</td><td>${b2(avgCl(s,n,t))}</td><td>${c}</td><td><b>${nc||isNaN(v)?"–":b2(v*c)}</b></td><td>${bRkS(s,n,t)}</td><td>${ab}h00</td><td>${nc?"–":bApp(v)}</td><td class="l">${prof(n)}</td></tr>`});
- const cn=cnm(s,t);if(!isNaN(cn)&&tc>0){tc+=CCOEF;tp+=cn*CCOEF}
+ const cn=cond(s,t);if(!isNaN(cn)&&tc>0){tc+=CCOEF;tp+=cn*CCOEF}
  const cd=cond(s,t),cdCl=bM(M.map(x=>cond(x,t))),cdRk=1+M.filter(x=>cond(x,t)>cd).length,absT=absH(s,t);
  const rowC=`<tr><td class="l"><b>Conduite</b></td><td>${bSt(cd)}</td><td>${bV(cd)}</td><td>${b2(cdCl)}</td><td>${isNaN(cn)?"–":CCOEF}</td><td>${isNaN(cn)?"–":"<b>"+b2(cn*CCOEF)+"</b>"}</td><td>${ordn(cdRk)}</td><td>–</td><td>${bApp(cd)}</td><td class="l">${pp}</td></tr>`;
  const used=new Set(),grp=BGRP.map(([g,l])=>{const it=subs.filter(x=>l.includes(x[0]));it.forEach(x=>used.add(x[0]));return[g,it.map(x=>RW[x[0]])]});
@@ -2610,12 +2611,15 @@ VIEWS.eleves=function(){const vs=visibleStudents(),q=(sel.q||"").toLowerCase(),f
 <button class="btn g" onclick="sel.pg--;draw()" ${sel.pg<=0?"disabled":""}>◀</button> Page ${sel.pg+1}/${np} <button class="btn g" onclick="sel.pg++;draw()" ${sel.pg>=np-1?"disabled":""}>▶</button></div>`};
 // ======== Discipline ========
 VIEWS.cond=function(){const s=S_(sel.sid),t=sel.t,sg=(role==="surv"||role==="direction")&&!CLO[t],ed=role==="surv"||role==="direction",flag=ST.filter(x=>x.actif&&cond(x,t)<10);
- return`<div class="card">${pickS()} <select onchange="set('t',this.value)">${optT(t)}</select><h3>Moyenne de conduite : <span class="kpi">${f(cond(s,t))}/20</span> ${cond(s,t)<10?'<span class="tag off1">Conseil de discipline à envisager</span>':""}</h3><div class="mu">Note proposée : 20 − points retirés. La note officielle est celle saisie par le proviseur ; sans saisie, c'est la note proposée qui s'affiche. Figée à la clôture du trimestre.</div>
-<div class="tw"><table><tr><th>Date</th><th>T</th><th>Motif</th><th>Pts</th><th>Sanction</th><th>Commentaire</th></tr>${s.inf.map(x=>`<tr><td>${x.date||"–"}</td><td>${x.t}</td><td>${x.motif}</td><td>−${x.pts}</td><td>${x.sanc||"–"}</td><td>${x.com||""}</td></tr>`).join("")||"<tr><td colspan=6>Aucune infraction</td></tr>"}</table></div>
+ return`<div class="card">${pickS()} <select onchange="set('t',this.value)">${optT(t)}</select><h3>Moyenne de conduite : <span class="kpi">${f(cond(s,t))}/20</span> ${cond(s,t)<10?'<span class="tag off1">Conseil de discipline à envisager</span>':""}</h3><div class="mu">Note = ${f(isNaN(ccol(s.classe,t))?condBase():ccol(s.classe,t))}/20 au départ, moins les points des infractions (sauf exception fixée par le proviseur). Figée à la clôture du trimestre.</div>
+<div class="tw"><table><tr><th>Date</th><th>T</th><th>Motif</th><th>Pts</th><th>Sanction</th><th>Commentaire</th><th></th></tr>${s.inf.map((x,i)=>`<tr><td>${x.date||"–"}</td><td>${x.t}</td><td>${x.motif}</td><td>−${x.pts}</td><td>${x.sanc||"–"}</td><td>${x.com||""}</td><td>${ed&&!CLO[x.t]?`<button class="btn g" aria-label="Annuler l'infraction" onclick="delInf(${i})">✕</button>`:""}</td></tr>`).join("")||"<tr><td colspan=6>Aucune infraction</td></tr>"}</table></div>
 ${sg?`<br><select id="mo">${BAREME.map(b=>`<option value="${b[0]}|${b[1]}">${b[0]} (−${b[1]})</option>`).join("")}</select> <select id="sa"><option value="">Sans sanction</option><option>Avertissement</option><option>Blâme</option><option>Exclusion temporaire</option><option>Conseil de discipline</option></select> <input id="co" placeholder="Commentaire"> <button class="btn" onclick="addInf()">Enregistrer</button>`:""}</div>
 <div class="card"><h3>Élèves à convoquer (conduite < 10) – T${t}</h3>${flag.map(x=>`<div>${x.classe} · ${x.nom} ${x.prenom} : ${f(cond(x,t))}/20</div>`).join("")||"<span class='mu'>Aucun</span>"}</div>
-<div class="card"><h3>Barème du règlement intérieur</h3>${BAREME.map((b,i)=>`<div>${b[0]} : −${b[1]} pt ${ed?`<button class="btn g" onclick="delBar(${i})">✕</button>`:""}</div>`).join("")}${ed?`<br><input id="bm" placeholder="Nouveau motif"> <input class="n" id="bp" type="number" step="0.5" min="0.5" placeholder="Pts"> <button class="btn" onclick="addBar()">Ajouter</button>`:""}</div>`};
-function addInf(){const[m,p]=$("mo").value.split("|");S_(sel.sid).inf.push({t:sel.t,motif:m,pts:+p,sanc:$("sa").value,com:clean($("co").value),date:today()});log("Infraction",`${sel.sid} ${m} −${p}`);draw()}
+<div class="card"><h3>Critères et barème (réglables)</h3><p><label>Note de départ /20 <input class="n" id="cbase" type="number" min="0" max="20" step="0.5" value="${condBase()}" ${ed?"":"disabled"}></label> ${ed?`<button class="btn" onclick="saveBase()">Enregistrer</button>`:""}</p>${BAREME.map((b,i)=>`<div style="margin:6px 0">${b[0]} : − ${ed?`<input class="n" type="number" min="0.5" max="20" step="0.5" value="${b[1]}" aria-label="Points ${b[0]}" onchange="editBar(${i},this.value)">`:b[1]} pt ${ed?`<button class="btn g" onclick="delBar(${i})">✕</button>`:""}</div>`).join("")}${ed?`<br><input id="bm" placeholder="Nouveau motif"> <input class="n" id="bp" type="number" step="0.5" min="0.5" placeholder="Pts"> <button class="btn" onclick="addBar()">Ajouter</button>`:""}</div>`};
+function addInf(){const[m,p]=$("mo").value.split("|");S_(sel.sid).inf.push({t:sel.t,motif:m,pts:+p,sanc:$("sa").value,com:clean($("co").value),date:today()});log("Infraction",`${sel.sid} ${m} −${p}`);Store.save();toast("−"+p+" pt : "+m);draw()}
+function saveBase(){const v=+$("cbase").value;if($("cbase").value===""||!(v>=0&&v<=20)){toast("Entrez une note de 0 à 20");return}ETAB.condBase=v;log("Conduite : note de départ",String(v));Store.save();toast("Note de départ : "+v+"/20");draw()}
+function editBar(i,v){v=+v;if(!(v>0&&v<=20)){toast("Points invalides");draw();return}BAREME[i][1]=v;log("Barème modifié",BAREME[i][0]+" −"+v);Store.save();draw()}
+function delInf(i){const e=S_(sel.sid),x=e.inf[i];if(!x||CLO[x.t]||!confirm("Annuler cette infraction ?"))return;e.inf.splice(i,1);log("Infraction annulée",sel.sid+" "+x.motif);Store.save();draw()}
 function addBar(){const m=clean($("bm").value),p=+$("bp").value;if(!m||!(p>0)){toast("Motif et points requis");return}BAREME.push([m,p]);log("Barème modifié","+ "+m);draw()}
 function delBar(i){log("Barème modifié","− "+BAREME[i][0]);BAREME.splice(i,1);draw()}
 function condSaisie(){const cls=myCl();if(!cls.includes(sel.cl))sel.cl=cls[0];const t=sel.t,lk=CLO[t],l=ST.filter(s=>s.classe===sel.cl&&s.actif),col=ccol(sel.cl,t),exc=l.filter(s=>!isNaN(cnm(s,t))).length;
@@ -8560,7 +8564,9 @@ var CSS=':host{all:initial;display:block;--p:#2563eb;--pd:#1d4ed8;--pl:#dbeafe;-
 +'.ov{position:fixed;inset:0;background:rgba(15,23,42,.5);display:flex;align-items:center;justify-content:center;z-index:300;padding:16px}.md{background:#fff;border-radius:var(--r);width:440px;max-width:100%;box-shadow:0 20px 40px rgba(0,0,0,.25)}.md .cb{display:grid;gap:12px}.md label{font-size:13px;font-weight:500;display:grid;gap:6px}.md .ip{width:100%}.md .ma{margin:0;justify-content:flex-end;padding:0 22px 18px}'
 +'.ts{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;padding:11px 18px;border-radius:10px;font-size:14px;z-index:400;box-shadow:0 8px 24px rgba(0,0,0,.25)}.sd{display:none}'
 +'@media(max-width:1200px){.kg{grid-template-columns:repeat(2,1fr)}.mg{grid-template-columns:1fr}.ml{grid-template-columns:1fr}.mls{max-height:260px;border-right:none;border-bottom:1px solid var(--b)}}'
-+'@media(max-width:768px){.sb{transform:translateX(-100%)}.sb.open{transform:none}.sd.open{display:block;position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:90}.mn{margin-left:0}.kg{grid-template-columns:1fr}.hd{padding:12px 16px}.ct{padding:16px}.sx{display:none}.pi{display:none}.ib.burger{display:flex}.hl h1{font-size:17px}}';
++'@media(max-width:768px){.sb{transform:translateX(-100%)}.sb.open{transform:none}.sd.open{display:block;position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:90}.mn{margin-left:0}.kg{grid-template-columns:1fr}.hd{padding:12px 16px}.ct{padding:16px}.sx{display:none}.pi{display:none}.ib.burger{display:flex}.hl h1{font-size:17px}}'
++'.seg,.vbar{display:none}'
++'@media(max-width:768px){.ag{grid-template-columns:1fr;gap:8px}.ac{flex-wrap:wrap;gap:10px;padding:10px;cursor:default}.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;width:100%}.seg button{min-height:44px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#0f172a;font:600 14px inherit;font-family:inherit;touch-action:manipulation}.seg button.on{color:#fff;border-color:transparent}.seg .P.on{background:#047857}.seg .A.on{background:#b91c1c}.seg .R.on{background:#c2410c}.ac.A.v .seg button{color:#0f172a!important}.ac.A.v .seg button.on{color:#fff!important}.vbar{display:block;position:fixed;left:0;right:0;bottom:0;z-index:60;background:#fff;border-top:1px solid #e2e8f0;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px))}.vbar .btn{width:100%;justify-content:center;min-height:48px;font-size:16px}#ag{padding-bottom:80px}}';
 
 var $h=document.createElement("div");$h.id="ens";$h.hidden=true;$h.setAttribute("style","position:fixed;inset:0;z-index:9999;overflow:auto;background:#f1f5f9");
 document.body.appendChild($h);
@@ -8609,7 +8615,7 @@ function aInfo(){var k=aKey(),a=D.appel[k];if(!a&&LIVE()){a=D.appel[k]=LIVE().ap
 function cnt(){var a=aInfo(),r={tot:a.tot,l:a.l,P:a.ex.P,A:a.ex.A,R:a.ex.R};a.l.forEach(function(s){r[s[1]]++});return r}
 function cntH(){var c=cnt();return'<span style="color:var(--ok)">● '+c.P+' Présents</span><span style="color:var(--d)">● '+c.A+' Absents</span><span style="color:var(--w)">● '+c.R+" Retard</span>"}
 function vOk(){if(!LIVE()||aInfo().dirty)return false;var k=aKey()+"|"+today();return!!(S.ok&&S.ok[k])||APP.some(function(x){return x.date===today()&&x.classe===S.cl&&String(x.p)===String(LIVE().sepOf(S))})}
-function agH(){var ok=vOk();return cnt().l.map(function(s,i){var st=s[1];return'<div class="ac '+st+(ok&&st==="A"?" v":"")+'" data-a="tg" data-v="'+i+'"><div class="as">'+st+'</div><div><div style="font-weight:600;font-size:14px">'+esc(s[0])+'</div><div style="font-size:12px;color:var(--m)">'+(st==="P"?"Présent":st==="A"?"Absent":"Retard")+"</div></div></div>"}).join("")||'<div class="em">Aucun élève dans cette classe</div>'}
+function agH(){var ok=vOk();return cnt().l.map(function(s,i){var st=s[1];return'<div class="ac '+st+(ok&&st==="A"?" v":"")+'" data-a="tg" data-v="'+i+'"><div class="as">'+st+'</div><div><div style="font-weight:600;font-size:14px">'+esc(s[0])+'</div><div style="font-size:12px;color:var(--m)">'+(st==="P"?"Présent":st==="A"?"Absent":"Retard")+'</div></div><div class="seg">'+[["P","Présent"],["A","Absent"],["R","Retard"]].map(function(o){return'<button type="button" class="'+o[0]+(st===o[0]?" on":"")+'" data-a="st" data-v="'+i+':'+o[0]+'" aria-pressed="'+(st===o[0])+'">'+o[1]+'</button>'}).join("")+"</div></div>"}).join("")||'<div class="em">Aucun élève dans cette classe</div>'}
 function devH(d,i){if(d[3]==="ct")return devCt(d);var n=dLeft(d[2]),b=n<0?["b-d","En retard"]:n<=2?["b-w","Dans "+n+" jour"+(n>1?"s":"")]:["b-i","Dans "+n+" jours"];return'<div class="li"><div class="sa bl">'+d[1].replace(/\s*ème\s*/,"").replace(/\s+/g,"")+'</div><div class="lf"><div class="ti">'+esc(d[0])+'</div><div class="su">'+esc(d[1])+" • À rendre le "+dFr(d[2])+'</div></div><span class="bg '+b[0]+'">'+b[1]+"</span></div>"}
 function resH(){var l=D.res.filter(function(r){return(!S.rm||r[4]===S.rm)&&(!S.rn||r[5]===S.rn||!r[5])});return l.map(function(r){return'<div class="rc" data-a="ouvrir" data-v="'+esc(r[7]||r[2])+'"><div class="ri" style="background:'+r[1]+'">'+r[0]+"</div><h4>"+esc(r[2])+"</h4><p>"+esc(r[3])+"</p>"+(LIVE()&&r[6]!=null?'<button class="btn bo" style="color:#dc2626;border-color:#dc2626" data-a="dres" data-v="'+esc(r[6])+'">Supprimer</button>':"")+"</div>"}).join("")||'<div class="em">Aucune ressource</div>'}
 function msgV(){var m=D.msgs[S.mi];if(!m)return'<div class="mv"><div class="em">Aucun message</div></div>';var w=who();return'<div class="mv"><h3>'+esc(m[1])+'</h3><div class="me">De : <strong>'+esc(m[6]||m[0])+"</strong> • À : "+esc(w.n)+" • "+esc(m[7]||m[2])+'</div><div class="mb">'+m[4]+'</div><div class="ma"><button class="btn bp" data-a="rep">Répondre</button><button class="btn bo" data-a="fwd">Transférer</button><button class="btn bo" data-a="arc">Archiver</button></div></div>'}
@@ -8622,7 +8628,7 @@ function pageH(){var p=S.page,w=who(),dow=(new Date().getDay()+6)%7;
  if(p==="notes"&&LIVE())return notesLive();
  if(p==="notes")return'<div class="pt"><h1>Notes & Évaluations</h1><button class="btn bp" data-a="nv">+ Nouvelle évaluation</button></div><div class="tl"><div><select class="ip" data-c="nc">'+selO(ordC(),S.cl)+'</select><select class="ip" data-c="ev">'+selO(["Toutes les évaluations","Contrôle du 28/11","Devoir maison n°3"],S.ev)+'</select></div><div><button class="btn bo" data-a="exp-n">Exporter CSV</button><button class="btn bs" data-a="sv">Enregistrer</button></div></div><div class="card"><div class="ch"><h2>Contrôle – Équations du 1er degré ('+esc(S.cl)+') • Coeff. 2</h2><span class="bg b-i">En cours de saisie</span></div><div class="tw"><table><thead><tr><th>Élève</th><th>Note /20</th><th>Appréciation</th><th>Statut</th></tr></thead><tbody>'+noteRows()+"</tbody></table></div></div>";
  if(p==="emploi")return'<div class="pt"><h1>Emploi du temps</h1><div><button class="btn bo" data-a="wk" data-v="-1">← Semaine préc.</button><button class="btn bo" data-a="wk" data-v="1">Semaine suiv. →</button></div></div><div class="card"><div class="ch"><h2>'+wkLab(S.wk)+'</h2></div><div class="tw"><table><thead><tr><th style="width:90px">Horaire</th>'+DJ5.map(function(j){return"<th>"+j+"</th>"}).join("")+"</tr></thead><tbody>"+D.hrs.map(function(h,i){return"<tr><td><strong>"+h[0]+'</strong><br><span style="font-size:12px;color:var(--m)">'+h[1]+"</span></td>"+D.edt[i].map(function(c){return"<td>"+cell(c)+"</td>"}).join("")+"</tr>"}).join("")+"</tbody></table></div></div>";
- if(p==="presences")return'<div class="pt"><h1>Présences / Appel</h1><button class="btn bs" data-a="va">Valider l\'appel</button></div><div class="tl"><div><select class="ip" data-c="pc">'+selK(ordC().map(function(c){return[c,c+(HR[c]?" – "+HR[c]:"")]}),S.cl)+'</select>'+(LIVE()?'<select class="ip" data-c="ps">'+selK(LIVE().seances(S),String(LIVE().sepOf(S)))+'</select>':'')+'<span style="font-size:14px;color:var(--m)">'+todayLab()+'</span></div><div><button class="btn bo" data-a="ap">Tout présent</button></div></div><div class="card"><div class="ch"><h2>Appel – '+esc(S.cl)+" ("+cnt().tot+' élèves)</h2><div id="cn" style="display:flex;gap:12px;font-size:13px">'+cntH()+'</div></div><div class="cb"><div class="ag" id="ag">'+agH()+"</div></div></div>";
+ if(p==="presences")return'<div class="pt"><h1>Présences / Appel</h1><button class="btn bs" data-a="va">Valider l\'appel</button></div><div class="tl"><div><select class="ip" data-c="pc">'+selK(ordC().map(function(c){return[c,c+(HR[c]?" – "+HR[c]:"")]}),S.cl)+'</select>'+(LIVE()?'<select class="ip" data-c="ps">'+selK(LIVE().seances(S),String(LIVE().sepOf(S)))+'</select>':'')+'<span style="font-size:14px;color:var(--m)">'+todayLab()+'</span></div><div><button class="btn bo" data-a="ap">Tout présent</button></div></div><div class="card"><div class="ch"><h2>Appel – '+esc(S.cl)+" ("+cnt().tot+' élèves)</h2><div id="cn" style="display:flex;gap:12px;font-size:13px">'+cntH()+'</div></div><div class="cb"><div class="ag" id="ag">'+agH()+'</div></div></div><div class="vbar"><button class="btn bs" data-a="va">Valider l\'appel</button></div>';
  if(p==="cahier"){var dv=D.dev.filter(function(d){return!S.fc||d[1]===S.fc});return'<div class="pt"><h1>Cahier de textes</h1></div>'+seance()+'<div class="tl"><div><select class="ip" data-c="fc">'+selO(CLN(),S.fc,"Toutes les classes")+'</select></div></div><div class="card"><div class="ch"><h2>'+(LIVE()?"Dernières séances":"Devoirs à venir")+'</h2></div><div class="cb">'+(dv.map(devH).join("")||'<div class="em">Aucun devoir à venir</div>')+'</div></div>'}
  if(p==="messages")return'<div class="pt"><h1>Messages</h1><button class="btn bp" data-a="nm">+ Nouveau message</button></div><div class="ml"><div class="mls" id="mls">'+msgL()+'</div><div id="mvw">'+msgV()+"</div></div>";
  if(p==="ressources")return'<div class="pt"><h1>Ressources pédagogiques</h1><button class="btn bp" data-a="nr">+ Ajouter une ressource</button></div><div class="tl"><div><select class="ip" data-c="rm">'+selO(LIVE()?LIVE().resMats():["Mathématiques","Géométrie","Algèbre"],S.rm,"Toutes les matières")+'</select><select class="ip" data-c="rn">'+selO(LIVE()?LIVE().resNiv():["6ème","5ème","4ème","3ème"],S.rn,LIVE()?"Toutes les classes":"Tous les niveaux")+'</select></div></div><div class="rg" id="rg">'+resH()+"</div>";
@@ -8637,7 +8643,8 @@ function modal(t,f,ok){var o=document.createElement("div");o.className="ov";o.in
 function act(a,v){var m;switch(a){
  case"go":go(v);break;case"menu":S.menu=!S.menu;render();break;case"out":logout();break;case"notif":toast(nUn()?nUn()+" message(s) non lu(s)":"Aucune nouvelle notification");break;
  case"cl":S.fc=v;S.q="";go("eleves");break;case"voir":var s=D.eleves[v];toast(s[0]+" • "+s[1]+" • moyenne "+s[2]+" • "+s[3]+" absence(s)");break;
- case"tg":aInfo().dirty=1;var e=aInfo().l[v];e[1]=e[1]==="P"?"A":e[1]==="A"?"R":"P";R.getElementById("ag").innerHTML=agH();R.getElementById("cn").innerHTML=cntH();break;
+ case"st":var q=v.split(":");aInfo().dirty=1;aInfo().l[+q[0]][1]=q[1];R.getElementById("ag").innerHTML=agH();R.getElementById("cn").innerHTML=cntH();break;
+  case"tg":if(window.matchMedia("(max-width:768px)").matches)break;aInfo().dirty=1;var e=aInfo().l[v];e[1]=e[1]==="P"?"A":e[1]==="A"?"R":"P";R.getElementById("ag").innerHTML=agH();R.getElementById("cn").innerHTML=cntH();break;
  case"ap":var ai=aInfo();ai.dirty=1;ai.l.forEach(function(x){x[1]="P"});ai.ex={P:ai.ex.P+ai.ex.A+ai.ex.R,A:0,R:0};R.getElementById("ag").innerHTML=agH();R.getElementById("cn").innerHTML=cntH();break;
  case"va":if(LIVE()){var vk=aKey()+"|"+today(),rv=LIVE().saveAppel(S,aInfo());if(rv.indexOf("Appel de")===0){(S.ok=S.ok||{})[vk]=1;initLive();delete D.appel[aKey()];render()}toast(rv);break}var c=cnt();toast("Appel de "+S.cl+" enregistré : "+c.P+" présents, "+c.A+" absents, "+c.R+" en retard");break;
  case"sv":if(LIVE()){var r2=LIVE().saveNotes(S,nList());toast(r2);initLive();render();break}toast("Notes enregistrées");break;
@@ -8759,7 +8766,7 @@ var L={
     D.msgs=an.map(function(a){var un=lu[a.id]?0:1,tx=String(a.texte||"");
       return["Direction"+(a.par?" – "+a.par:""),a.titre||"Annonce",fr(a.date),un,"<p>"+esc(tx).replace(/\n/g,"<br>")+"</p>",tx.slice(0,110),a.par||"Direction",fr(a.date),a.id]});
     D.unread=D.msgs.filter(function(m){return m[3]}).length;D.dirUnread=D.unread;
-    D.notes={};D.appel={};
+    D.notes={};var gard={};for(var ka in D.appel){var x=D.appel[ka];if(x.dirty&&x.own===tid()+"|"+today())gard[ka]=x}D.appel=gard;
     L.loadRes(D);
   },
 
@@ -8848,7 +8855,7 @@ var L={
   },
   appelModel:function(S){
     var p=L.sepOf(S),td=today(),l=(myCl().indexOf(S.cl)<0?[]:actifs(S.cl)).map(function(s){var a=APP.find(function(x){return x.sid===s.id&&x.date===td&&x.p===p});return[full(s),a?a.st:"P",s.id]});
-    return{tot:l.length,ex:{P:0,A:0,R:0},l:l};
+    return{tot:l.length,ex:{P:0,A:0,R:0},l:l,own:tid()+"|"+td};
   },
   saveAppel:function(S,info){
     var c=S.cl,p=L.sepOf(S),td=today();
@@ -9147,4 +9154,45 @@ try{new MutationObserver(function(){var a=document.getElementById("app");if(!hos
 })();
 </script>
 <script>(function(){function g(){var h=location.hash.toLowerCase(),q=new URLSearchParams(location.search);if(h==="#admin"||q.has("admin")){try{showAdminPanel()}catch(e){setTimeout(g,300)}}}if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",g);else g();window.addEventListener("hashchange",g)})();</script>
+<script id="wgp-surv-discipline">
+/* Surveillant général : « Discipline & conduite » + profils d'élèves en lecture seule */
+(function(){RK.surv=["cond","eleves"];MENU.surv=RK.surv.map(function(k){return[k,TT[k]]});
+var ce=window.canEditStudent;window.canEditStudent=function(){return role!=="surv"&&ce.apply(this,arguments)};
+var d=window.draw;window.draw=function(){if(typeof role!=="undefined"&&role==="surv"&&["cond","eleves","fiche","home","grp"].indexOf(view)<0)view="cond";var r=d.apply(this,arguments);if(typeof role!=="undefined"&&role==="surv")document.querySelectorAll("main button").forEach(function(b){if(b.textContent.trim()==="Fiche / Modifier")b.textContent="Voir le profil"});return r}})();
+</script>
+<script id="wgp-pastille">
+(function(){
+var b=document.createElement("button");b.type="button";b.hidden=true;b.setAttribute("aria-live","polite");
+b.style.cssText="position:fixed;right:12px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:100000;background:#dc2626;color:#fff;border:2px solid #fff;border-radius:999px;min-height:48px;padding:10px 16px;font:700 14px system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.35);cursor:pointer;max-width:90vw";
+var st=document.createElement("style");st.textContent="#wgp-pastille-b[hidden]{display:none}@media print{#wgp-pastille-b{display:none}}";b.id="wgp-pastille-b";
+var aller=null,dernier=-1;
+/* éléments pas encore vus ; au premier passage, seuls ceux des 7 derniers jours comptent */
+function nouveaux(cle,liste,marquer){try{var o=JSON.parse(localStorage.getItem(cle)||"null");
+ if(!o){o={};var lim=new Date(Date.now()-6048e5).toISOString().slice(0,10);liste.forEach(function(x){if(x[1]<lim)o[x[0]]=1})}
+ if(marquer)liste.forEach(function(x){o[x[0]]=1});localStorage.setItem(cle,JSON.stringify(o));
+ return liste.filter(function(x){return!o[x[0]]}).length}catch(e){return 0}}
+function pl(n,m){return n+" "+m+(n>1?"s":"")}
+/* relève les messages chaque minute, sans redessiner la page en cours de saisie */
+var vuA=0;function releve(){try{if(Date.now()-vuA<60000||MP.loading||!wgpCloudMode())return;vuA=Date.now();WGPSupabase.ecoleMsgListe().then(function(d){MP.data=d;MP.t=Date.now()}).catch(function(){})}catch(e){}}
+function etat(){
+ var p=document.getElementById("wgp-parent"),P=window.__wgpPE,h=document.getElementById("ens");
+ if(p&&p.offsetParent!==null||p&&p.innerHTML&&getComputedStyle(p).display!=="none"){
+  if(!P||!P.d)return null;var L=[],qui=0;
+  (P.d.enfants||[]).forEach(function(k,i){var ev=k.pub&&k.pub.abs&&k.pub.abs.evts||[],l=ev.map(function(a){return[i+"|"+(a.k||a.date+"|"+a.st+"|"+a.mat),a.date]});
+   var n=nouveaux("wgp_past_par_"+((P.d.famille||{}).id||"")+"_"+i,l,P.tab==="vie"&&P.i===i);if(n&&!L.length)qui=i;for(var j=0;j<n;j++)L.push(1)});
+  var mg=+P.d.msg_nonlus||0,t=L.length+mg;return t?[t,[L.length?pl(L.length,"absence / retard"):"",mg?pl(mg,"message"):""].filter(Boolean).join(" · "),function(){L.length?wgpParentGo(qui,"vie"):wgpParentGo(null,"msg")}]:null}
+ if(h&&!h.hidden){var E=window.WGP_ENS,n=E&&E.D.unread||0;return n?[n,pl(n,"annonce")+" de la direction",function(){E.go("messages")}]:null}
+ if(typeof role!=="undefined"&&role&&typeof MENU!=="undefined"&&MENU[role]){
+  var a_=function(v){return MENU[role].some(function(x){return x[0]===v})},m=0,g=0;
+  if(a_("relabs"))m=nouveaux("wgp_past_dir_"+role,APP.map(function(a){return[a.date+"|"+a.classe+"|"+a.p+"|"+a.sid,a.date]}),view==="relabs"||view==="appel");
+  if(a_("msgp")&&window.MP){releve();var f={};MP.data.forEach(function(x){if(x.de==="parent"&&!x.lu)f[x.fil]=1});g=Object.keys(f).length}
+  return m+g?[m+g,[g?pl(g,"message"):"",m?pl(m,"absence / retard"):""].filter(Boolean).join(" · "),function(){view=g?"msgp":"relabs";draw()}]:null}
+ return null}
+function maj(){var e=null;try{e=etat()}catch(x){}var n=e?e[0]:0;
+ b.hidden=!e;if(e){b.textContent="🔔 "+e[1];aller=e[2]}
+ if(n!==dernier){dernier=n;try{if(navigator.setAppBadge)(n?navigator.setAppBadge(n):navigator.clearAppBadge()).catch(function(){})}catch(x){}}}
+b.onclick=function(){try{if(window.Notification&&Notification.permission==="default")Notification.requestPermission()}catch(x){}if(aller)aller();setTimeout(maj,100)};
+document.head.appendChild(st);document.body.appendChild(b);setInterval(maj,2000);
+})();
+</script>
 </body></html>
