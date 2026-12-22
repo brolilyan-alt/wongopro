@@ -7946,7 +7946,6 @@ window.annDel=function(id){const i=ANN.findIndex(a=>a.id===id);if(i<0||!confirm(
 window.annPin=function(id){const a=ANN.find(x=>x.id===id);if(!a)return;a.pin=!a.pin;Store.save();if(typeof wgpAutoSoon==="function")wgpAutoSoon();draw()};
 
 /* ---------- Données publiées pour UN élève (jamais plus que ce que le parent doit voir) ---------- */
-window.wgpEnsOf=function(s){try{return SUB.filter(([m])=>coef(s,m)>0).map(([m])=>({m:m,n:teacherOf(s.classe,m).name})).filter(x=>x.n&&x.n!=="Non assigné"&&x.n!=="Non pourvu")}catch(e){return[]}};
 window.wgpPubBuild=function(s){
   const ok=!!BULOK[s.id],o={v:1,bul:ok,maj:new Date().toISOString()};
   o.abs={h:{1:+absH(s,1)||0,2:+absH(s,2)||0,3:+absH(s,3)||0},
@@ -7954,7 +7953,7 @@ window.wgpPubBuild=function(s){
   o.ev=EV.filter(e=>e&&e.classe===s.classe&&e.date&&e.date>=today()).sort((a,b)=>String(a.date).localeCompare(String(b.date))).slice(0,6).map(e=>({date:e.date,mat:e.mat,type:e.type}));
   o.cdt=CT.filter(c=>c&&c.classe===s.classe).sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,25).map(c=>({date:c.date,mat:c.mat||"",contenu:String((c.chap?c.chap+" · ":"")+(c.lecon?c.lecon+" : ":"")+(c.contenu||"")).slice(0,600),devoir:String((c.devoir||"")+(c.devoir&&c.pour?" (pour le "+c.pour.split("-").reverse().join("/")+")":"")).slice(0,400)}));
   o.inf=(s.inf||[]).map((x,i)=>({id:(x.date||"")+"|"+x.motif+"|"+x.t+"|"+i,date:x.date||"",motif:x.motif,sanc:x.sanc||"",clos:!!CLO[x.t]||!!x.clos})).slice(-20);
-  o.ens=wgpEnsOf(s);
+  
   try{o.cond=r2(cond(s,[1,2,3].find(t=>!CLO[t])||3))}catch(e){}
   try{const du=due(s),pa=paid(s);o.frais={du:du,paye:pa,reste:Math.max(0,du-pa),tranches:tranches(s).map(t=>({n:t.n,d:t.d,m:t.m,p:t.p,st:t.st})),paiements:PAY.filter(p=>p.sid===s.id).sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,30).map(p=>({date:p.date,m:p.m,mode:p.mode||"",ref:p.ref||""}))}}catch(e){}
   if(ok){
@@ -9175,8 +9174,8 @@ var d=window.draw;window.draw=function(){if(typeof role!=="undefined"&&role==="s
 setInterval(async function(){
  try{if(occupe||!wgpCloudMode())return;var r=WGPSupabase.ctx().profil.role;if(r!=="direction"&&r!=="sg")return;
   var cle="wgp_abs_pub_"+(WGPSupabase.ctx().profil.etab_id||ETAB.nom),vu=JSON.parse(localStorage.getItem(cle)||"{}");
-  var L=[];ST.forEach(function(s){if(s.actif===false)return;var g=JSON.stringify([absH(s,1),absH(s,2),absH(s,3),APP.filter(function(a){return a.sid===s.id}).map(function(a){return a.date+a.p+a.st+(a.just?1:0)}).sort(),(s.inf||[]).map(function(x){return x.date+x.motif+x.t+(x.sanc||"")+(CLO[x.t]?1:0)}),wgpEnsOf(s).map(function(e){return e.m+e.n})]);
-   if(g!=="[0,0,0,[],[],[]]"||vu[s.id])if(vu[s.id]!==g)L.push([s,g])});
+  var L=[];ST.forEach(function(s){if(s.actif===false)return;var g=JSON.stringify([absH(s,1),absH(s,2),absH(s,3),APP.filter(function(a){return a.sid===s.id}).map(function(a){return a.date+a.p+a.st+(a.just?1:0)}).sort(),(s.inf||[]).map(function(x){return x.date+x.motif+x.t+(x.sanc||"")+(CLO[x.t]?1:0)})]);
+   if(g!=="[0,0,0,[],[]]"||vu[s.id])if(vu[s.id]!==g)L.push([s,g])});
   if(!L.length)return;occupe=true;var lot=L.slice(0,100);
   await WGPSupabase.publierParents(lot.map(function(x){return{sid:x[0].id,data:wgpPubBuild(x[0])}}));
   lot.forEach(function(x){vu[x[0].id]=x[1]});localStorage.setItem(cle,JSON.stringify(vu))
@@ -9230,18 +9229,6 @@ const ic=(n,z)=>{const P={"alert-triangle":'<path d="m21.73 18-8-14a2 2 0 0 0-3.
 const fr=x=>x?esc(wgpDateFr(x)):"";
 window.wgpAck=function(ids){const s=window.__wgpPE;if(!s)return;add(ackK(s.d),ids.map(decodeURIComponent));wgpParentDraw()};
 window.wgpTraiter=function(ids){const s=window.__wgpPE;if(!s)return;add(ackK(s.d),ids.map(decodeURIComponent));wgpParentGo(null,"vie")};
-window.wgpEns=function(id){const s=window.__wgpPE;if(!s)return;const k=(s.d.enfants||[]).find(x=>x.id===id)||{},E0=(k.pub&&k.pub.ens)||[],tt=((s.d.edt||{})[k.classe]||[]),sub=[...new Set([].concat(...tt.map(j=>Array.isArray(j)?j:[])).filter(Boolean).map(String))],L=E0.length?E0:sub.map(m=>({m:m,n:""}));
-  const o=document.createElement("div");o.className="v2-ov";o.onclick=e=>{if(e.target===o)o.remove()};
-  const row=x=>'<li><span>'+esc(x.m)+'</span><b'+(x.n?'':' style="color:#94a3b8;font-weight:500"')+'>'+(x.n?esc(x.n):'Nom bientôt publié')+'</b><button data-m="'+esc(x.m)+'" data-n="'+esc(x.n)+'">Écrire</button></li>';
-  o.innerHTML='<div class="v2-md" role="dialog" aria-label="Contacter l’enseignant"><h3>Contacter l’enseignant de '+esc(k.prenom)+'</h3><p class="n" style="margin:0 0 8px">Choisissez la matière : votre message est adressé au Censeur, qui le transmet à l’enseignant.</p>'+(L.length?'<ul>'+L.map(row).join("")+'</ul>':'<p>La liste des enseignants n’est pas encore publiée par l’établissement.</p>')+'<div class="b"><button class="f">Fermer</button><button class="p" data-c="1">Autre question au Censeur</button></div></div>';
-  o.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
-    if(b.classList.contains("f")){o.remove();return}
-    o.remove();wgpParentGo(null,"msg");wgpMsgNew(true);
-    setTimeout(()=>{const f=(i,v)=>{const el=document.getElementById(i);if(el)el.value=v};f("mn_d","censeur");f("mn_k",k.id);
-      const m=b.dataset.m,n=b.dataset.n,c=document.getElementById("mn_c");
-      if(m){f("mn_s","Pour "+(n?n+" ("+m+")":"l’enseignant de "+m)+" – "+(k.prenom||"")+" "+(k.nom||"")+", "+(k.classe||""));if(c)c.placeholder="Écrivez votre message à "+(n||"l’enseignant de "+m)+"…"}
-      if(c)c.focus()},0)});
-  document.getElementById("wgp-parent").appendChild(o)};
 window.wgpDetail=function(){const s=window.__wgpPE;if(!s)return;s.detail=!s.detail;wgpParentDraw()};
 window.wgpWrite=function(dest){const s=window.__wgpPE;if(!s)return;wgpParentGo(null,"msg");wgpMsgNew(true);setTimeout(()=>{const e=document.getElementById("mn_d");if(e)e.value=dest},0)};
 const enc=a=>"["+a.map(x=>"'"+encodeURIComponent(x).replace(/'/g,"%27")+"'").join(",")+"]";
@@ -9305,7 +9292,7 @@ window.wgpDashHTML=function(d,k){
    +wgpSec("Travail à faire",["cdt","Tout voir"],wgpTravail(d,k,4))
    +wgpSec("Emploi du temps du jour",["edt","Semaine"],wgpEdtJour(d,k))
    +wgpSec("Absences &amp; retards",["vie","Tout voir"],ev.length?wgpAbsList(d,k,4,false):'<p class="muted-p">'+(A?"Aucune absence ni retard enregistré.":"Non publié pour le moment.")+'</p>')+'</section>'
-   +'<button class="v2-fab noprint" onclick="wgpEns(\''+esc(k.id)+'\')">'+ic("msg",16)+' Contacter l’enseignant de mon enfant</button>';
+   ;
 };
 const st=document.createElement("style");st.textContent=`
 @P .header{background:linear-gradient(135deg,#0b1c38,#152c54)!important;padding:16px 32px;box-shadow:0 4px 20px rgba(11,28,56,.15)}
@@ -9346,12 +9333,6 @@ const st=document.createElement("style");st.textContent=`
 @P .v2-kpi.a{background:linear-gradient(135deg,#0f2547,#1e3a8a)}@P .v2-kpi.b{background:linear-gradient(135deg,#2563eb,#3b82f6)}@P .v2-kpi.c{background:linear-gradient(135deg,#dc2626,#ef4444)}
 @P .modules{display:flex!important;flex-wrap:wrap;justify-content:center;gap:16px!important;margin-bottom:36px}
 @P .modules .module-card{flex:0 0 calc((100% - 64px)/5)}
-@P .v2-ov{position:fixed;inset:0;background:#0f172a80;display:grid;place-items:center;z-index:300;padding:16px}
-@P .v2-md{background:#fff;border-radius:16px;padding:24px;max-width:460px;width:100%;max-height:80vh;overflow:auto;box-shadow:0 20px 50px #0f172a40}
-@P .v2-md h3{margin:0 0 12px;font-size:17px;color:#0f2547;font-family:inherit}@P .v2-md ul{list-style:none;padding:0;margin:0}
-@P .v2-md li{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #e2e8f0;font-size:14px}@P .v2-md,@P .v2-md *{font-family:Inter,system-ui,sans-serif}@P .v2-md li b{color:#0f172a;font-weight:600}@P .v2-md .b button{color:#0f172a}@P .v2-md .b .p{color:#fff}@P .v2-md li{align-items:center}@P .v2-md li span{color:#64748b;flex:1}@P .v2-md li button{height:32px;padding:0 12px;border-radius:8px;border:1px solid #0f2547;background:#fff;color:#0f2547;font-weight:600;cursor:pointer}
-@P .v2-md .n{font-size:12.5px;color:#64748b;margin:12px 0}@P .v2-md .b{display:flex;gap:10px;justify-content:flex-end}
-@P .v2-md .b button{height:40px;padding:0 16px;border-radius:10px;border:1px solid #e2e8f0;background:#fff;font-weight:600;cursor:pointer}@P .v2-md .b .p{background:#0f2547;color:#fff;border-color:#0f2547}
 @P .module-card{background:#fff;border:1px solid #e2e8f0!important;border-radius:16px;padding:20px 14px;text-align:center;box-shadow:0 1px 3px #0f172a0a;position:relative;overflow:hidden;transition:all .25s}
 @P .module-card::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:#0f2547;opacity:0;transition:opacity .2s}
 @P .module-card:hover{transform:translateY(-4px);box-shadow:0 10px 25px #0f254714}@P .module-card:hover::before{opacity:1}
@@ -9359,10 +9340,19 @@ const st=document.createElement("style");st.textContent=`
 @P .module-card:hover .module-icon{background:#0f2547!important;color:#fff;transform:scale(1.05)}
 @P .module-card h3{font-size:14px;font-weight:600;color:#0f172a;margin:0 0 4px;font-family:inherit}@P .module-card p{font-size:12px;color:#64748b;margin:0;line-height:1.3}
 @P .grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}@P .section{border-color:#e2e8f0!important}
-@P .v2-fab{position:fixed;right:24px;bottom:24px;background:#0f2547;color:#fff;border:0;border-radius:99px;padding:14px 22px;font-weight:700;cursor:pointer;box-shadow:0 8px 24px #0f254766;display:flex;align-items:center;gap:8px}
 @media(max-width:1000px){@P .modules .module-card{flex-basis:calc((100% - 32px)/3)}}
 @media(max-width:640px){@P .v2-kpis,@P .grid-2{grid-template-columns:1fr}@P .modules .module-card{flex-basis:calc((100% - 16px)/2)}@P .header{padding:12px}@P .v2-ba{flex-wrap:wrap}}
 `.replace(/@P/g,"#wgp-parent");document.head.appendChild(st);
+})();
+/* Renomme le bouton flottant « Enseignants » (messagerie enseignants) */
+(function(){const L="Contacter l’enseignant de mon enfant",R=/^enseignants?$/i;
+function fix(){document.querySelectorAll("button,a,[role=button]").forEach(b=>{
+  if(b.dataset.v2r)return;const t=(b.textContent||"").replace(/[^\p{L}]/gu,"");if(!R.test(t))return;
+  const w=document.createTreeWalker(b,NodeFilter.SHOW_TEXT);let n,done=0;
+  while((n=w.nextNode())){if(/enseignants?/i.test(n.nodeValue)){n.nodeValue=n.nodeValue.replace(/enseignants?/i,L);done=1;break}}
+  if(done){b.dataset.v2r="1";b.setAttribute("aria-label",L);b.title=L;b.style.whiteSpace="nowrap";b.style.maxWidth="calc(100vw - 32px)"}})}
+let q=0;new MutationObserver(()=>{if(q)return;q=1;setTimeout(()=>{q=0;fix()},50)}).observe(document.body,{childList:true,subtree:true,characterData:true});
+document.addEventListener("DOMContentLoaded",fix);fix();
 })();
 </script>
 <script id="wgp-alertes-ecole">
@@ -9376,6 +9366,16 @@ window.wgpParentState=function(s,x,i){
  return o&&o.contact_at?"✅ Contacté le "+f(o.contact_at):o&&o.lu_at?"👁 Lu le "+f(o.lu_at)+", sans contact":"⚠️ Pas encore vu";
 };
 window.wgpParentStateReset=function(){M=null;load=0};
+})();
+</script>
+<script id="wgp-un-seul-bouton-enseignant">
+/* Espace parent : masque « Écrire à un enseignant » et conserve le bouton « Enseignant » */
+(function(){
+function hide(){if(!window.__wgpPE)return;document.querySelectorAll("button,a,[role=button]").forEach(b=>{
+  const t=(b.textContent||"").normalize("NFC").replace(/[^\p{L}]/gu,"").toLowerCase();
+  if(/^[ée]crire[àa]unenseignant$/.test(t))b.style.setProperty("display","none","important")})}
+let q=0;new MutationObserver(()=>{if(q)return;q=1;setTimeout(()=>{q=0;hide()},50)}).observe(document.body,{childList:true,subtree:true,characterData:true});
+hide();
 })();
 </script>
 </body></html>
