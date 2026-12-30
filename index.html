@@ -647,6 +647,14 @@ main [stroke="#d4af37"]{stroke:#d4af37}main [fill="#d4af37"]{fill:#d4af37}main [
 @media(max-width:760px){.tnav a{padding:10px 11px;font-size:13px}.tnav .ddm{position:fixed;left:8px;right:8px;top:auto;min-width:0}}
 @media print{.tnav{display:none!important}}
 </style>
+<style id="ce-type-css">
+.ce-type{display:inline-flex;gap:4px;padding:4px;margin:8px 0;border:1px solid rgba(255,255,255,.25);border-radius:999px}
+.ce-type button{border:0;border-radius:999px;padding:6px 18px;background:transparent;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+.ce-type button[data-type=public][aria-pressed=true]{background:#5fe39a;color:#06231a}
+.ce-type button[data-type=prive][aria-pressed=true]{background:#6fb0ff;color:#06163a}
+.ce-premium .cp-amt.ce-public b{color:#5fe39a!important;-webkit-text-fill-color:#5fe39a}
+.ce-premium .cp-amt.ce-prive b{color:#6fb0ff!important;-webkit-text-fill-color:#6fb0ff}
+</style>
 <style id="premium2">
 .kgrid{grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
 .kp{margin:0;padding:16px 18px;border-top:3px solid var(--gold);position:relative}
@@ -1236,6 +1244,7 @@ requestAnimationFrame(draw);})();</script>
     <div class="cp-head">
       <div class="cp-top"><span class="cp-offer">OFFRE 3 · <em>RECOMMANDÉE</em></span></div>
       <div class="cp-name">PREMIUM</div>
+      <div class="ce-type" role="group" aria-label="Type d'établissement" onclick="event.stopPropagation()" onkeydown="event.stopPropagation()"><button type="button" data-type="public" aria-pressed="true" onclick="ceType('public')">Public</button><button type="button" data-type="prive" aria-pressed="false" onclick="ceType('prive')">Privé</button></div>
       <div id="ce_price_premium" class="cp-price ce-price"></div>
     </div>
     <div class="cp-body">
@@ -2116,7 +2125,19 @@ function showCreateEtab(){
 }
 
 /* Tarifs annuels par défaut (modifiables par l'administrateur : Abonnements & finances) */
-window.WGP_TARIF_DEFAUT={basic:{annuel:0},moyen:{annuel:250000},premium:{annuel:450000}};
+window.WGP_TARIF_DEFAUT={basic:{annuel:0},moyen:{annuel:250000},premium:{annuel:0,public:1000,prive:3500}};
+window.ceTypeSel="public";
+window.wgpTarifEleve=function(type){
+  let t={};try{t=((REGISTRY.fin||{}).tarif||{}).premium||{}}catch(e){}
+  return +(window.ceTarifCloud&&window.ceTarifCloud[type]||t[type])||WGP_TARIF_DEFAUT.premium[type];
+};
+window.cePrixEleve=function(){
+  const el=document.getElementById("ce_price_premium");if(!el)return;
+  const n=wgpTarifEleve(ceTypeSel).toLocaleString("fr-FR").replace(/[\u202f\u00a0]/g," ");
+  el.innerHTML='<div class="cp-amt ce-'+ceTypeSel+'"><b>'+n+' FCFA</b><span>/ élève / an</span></div>';el.hidden=false;
+  document.querySelectorAll(".ce-type button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.type===ceTypeSel));
+};
+window.ceType=function(t){ceTypeSel=t;cePrixEleve()};
 window.ceFillTarifs=async function(){
   try{ if(typeof loadRegistry==="function") loadRegistry(); }catch(e){}
   let tf = {};
@@ -2143,6 +2164,7 @@ window.ceFillTarifs=async function(){
     if(!el) return;
     if(k==="basic"){el.innerHTML='<div class="cp-amt"><b>0 FCFA</b><span>/ gratuit</span></div>';el.hidden=false;return}
     const t=tf[k]||{};
+    if(k==="premium"){window.ceTarifCloud=t;cePrixEleve();return}
     const annuel=t.annuel??(k==="premium"?tf.annuel:undefined)??(WGP_TARIF_DEFAUT[k]&&WGP_TARIF_DEFAUT[k].annuel)??0;
     const mensuel=t.mensuel, semestriel=t.semestriel||(k==="premium"?tf.semestriel:0);
     const alt=[];
@@ -2158,7 +2180,7 @@ window.cePickFormule=function(f){
   const colors={basic:"#6fcf97",moyen:"#b79df3",premium:"#e8cb6a"};
   document.querySelectorAll(".ce-plan").forEach(el=>el.classList.toggle("sel",el.getAttribute("data-formule")===f));
   const badge=$("ce_formule_badge");
-  if(badge){badge.textContent=(names[f]||f);badge.style.color=colors[f]||"#e8cb6a"}
+  if(badge){badge.textContent=(names[f]||f)+(f==="premium"?(ceTypeSel==="public"?" · Public":" · Privé"):"");badge.style.color=f==="premium"?(ceTypeSel==="public"?"#5fe39a":"#6fb0ff"):colors[f]||"#e8cb6a"}
   const s1=$("ce-step-formule"),s2=$("ce-step-form");
   if(s1)s1.hidden=true;if(s2)s2.hidden=false;
   try{window.scrollTo({top:0,behavior:"smooth"})}catch(e){}
@@ -5462,7 +5484,7 @@ async function doCreateEtab(){
   currentEtabId=r.id;
   try{window.WGP_AMB&&WGP_AMB.attach(nom)}catch(e){}
   resetBusinessData();
-  ETAB.nom=nom;ETAB.province=province;ETAB.ville=ville||"";ETAB.chef=resp||"Le Proviseur";
+  ETAB.nom=nom;ETAB.province=province;ETAB.ville=ville||"";ETAB.chef=resp||"Le Proviseur";ETAB.type=window.ceTypeSel||"public";
   USERS.length=0;USERS.push({id:tel,role:"direction",nom:resp||"Direction"});
   try{ensureFond()}catch(e){}
   try{ensureCO()}catch(e){}
@@ -6519,11 +6541,14 @@ window.finCsv=()=>{const f=F(),t=today(),ms=monthsFrom(addM(t,-11).slice(0,7),12
 
 /* ---------- Abonnements, activation, réactivation ---------- */
 function finAbo(D,f){const t=today(),ed=PSX.fa?D.find(x=>x.id===PSX.fa):null,a=ed?(f.abo[ed.id]||{}):{},per=a.periode||"annuel",tf=f.tarif||{};
- const form=ed?`<div class="card" style="border-color:#d4af37"><h3>${ed.actif?"Paiement et renouvellement":"Réactivation"} : ${ed.nom}</h3>
+ setTimeout(finValeurs,50);if(ed)setTimeout(()=>finAuto(ed.id),50);
+  const form=ed?`<div class="card" style="border-color:#d4af37"><h3>${ed.actif?"Paiement et renouvellement":"Réactivation"} : ${ed.nom}</h3>
  <p class="mu">${ed.actif?"Le paiement est enregistré en recette et la date de fin est prolongée.":"L'espace est suspendu. Le paiement enregistré le réactive immédiatement."}${a.fin?` Valable actuellement jusqu'au <b>${pxD(a.fin)}</b>.`:""}</p>
  <div class="pl-row"><label>Offre commerciale<br><select id="fi_formule" onchange="finPer()">${["basic","moyen","premium"].map(k=>`<option value="${k}" ${(a.formule||a.plan||"premium")===k?"selected":""}>${(WGP_FORMULES[k]||{}).nom||k}</option>`).join("")}</select></label>
  <label>Période<br><select id="fi_per" onchange="finPer()">${["mensuel","semestriel","annuel"].concat(["mensuel","semestriel","annuel"].includes(per)?[]:[per]).map(p=>`<option ${p===per?"selected":""}>${p}</option>`).join("")}</select></label>
- <label>Montant (FCFA)<br><input id="fi_mt" type="number" min="0" value="${a.montant||((tf[(a.formule||"premium")]||{})[per])||tf[per]||""}" style="width:130px"></label>
+ <label>Type<br><select id="fi_type" onchange="finCalc()"><option value="public">Public</option><option value="prive" ${(a.type||ed.type)==="prive"?"selected":""}>Privé</option></select></label>
+  <label>Nombre d'élèves<br><input id="fi_nb" type="number" min="0" value="${a.eleves||a.n||""}" oninput="finCalc()" style="width:100px"></label>
+  <label>Montant (FCFA)<br><input id="fi_mt" type="number" min="0" value="${a.montant||((tf[(a.formule||"premium")]||{})[per])||tf[per]||""}" style="width:130px"></label>
  <label>Durée (mois)<br><input id="fi_du" type="number" min="1" max="60" value="${PER[per]||12}" style="width:80px"></label>
  <label>Date du paiement<br><input id="fi_dt" type="date" value="${t}"></label>
  <label>Mode<br>${sel2("fi_md",MODES,"Espèces")}</label>
@@ -6536,15 +6561,15 @@ function finAbo(D,f){const t=today(),ed=PSX.fa?D.find(x=>x.id===PSX.fa):null,a=e
 ${["basic","moyen","premium"].map(k=>{const F=WGP_FORMULES[k],t=(tf[k]||{});return`<tr><td><b style="color:${F.color}">${F.nom}</b><div class="mu">${F.desc}</div></td>
 <td class="n"><input id="ft_${k}_m" type="number" min="0" value="${t.mensuel??""}" style="width:110px"></td>
 <td class="n"><input id="ft_${k}_s" type="number" min="0" value="${t.semestriel??(k==="premium"?tf.semestriel:"")??""}" style="width:110px"></td>
-<td class="n"><input id="ft_${k}_a" type="number" min="0" value="${t.annuel??(k==="premium"?tf.annuel:undefined)??(window.WGP_TARIF_DEFAUT?WGP_TARIF_DEFAUT[k].annuel:"")}" style="width:110px"></td></tr>`}).join("")}
+<td class="n">${k==="premium"?`Public, par élève<br><input id="ft_pub" type="number" min="0" value="${t.public||1000}" style="width:110px"><br>Privé, par élève<br><input id="ft_pri" type="number" min="0" value="${t.prive||3500}" style="width:110px">`:`<input id="ft_${k}_a" type="number" min="0" value="${t.annuel??(k==="premium"?tf.annuel:undefined)??(window.WGP_TARIF_DEFAUT?WGP_TARIF_DEFAUT[k].annuel:"")}" style="width:110px">`}</td></tr>`}).join("")}
 </table></div>
 <div class="pl-row" style="margin-top:12px"><label>Numéro de dépôt Airtel Money<br><input id="ft_depot" value="${(f.contact&&f.contact.depot)||""}" style="width:190px" placeholder="Ex. 074 00 00 00"></label><label>Numéro d'appel de l'administrateur<br><input id="ft_appel" value="${(f.contact&&f.contact.appel)||""}" style="width:190px" placeholder="Ex. 074 00 00 00"></label></div>
 <p class="mu">Ces deux numéros s'affichent aux établissements dans « Activer mon offre ».</p>
 <div class="pl-row" style="margin-top:10px"><button class="btn g" onclick="finTarifSave()">Enregistrer les tarifs</button></div></div>`;
  return form+(exp.length?`<div class="card" style="border-color:#f59e0b"><b>⚠ ${exp.length} espace(s) expiré(s) encore actif(s) :</b> ${exp.map(x=>x.nom).join(", ")}. <button class="btn g" onclick="finSuspExp()">Suspendre les espaces expirés</button></div>`:"")+
- `<div class="card"><h3>Abonnements des établissements</h3><div class="tw"><table><tr><th>Établissement</th><th>Offre</th><th>Période</th><th class="n">Montant</th><th>Valable jusqu'au</th><th>Statut</th><th>Actions</th></tr>${D.map(x=>{const ab=f.abo[x.id]||{},s=statut(x,f);
+ `<div class="card"><h3>Abonnements des établissements</h3><div class="tw"><table><tr><th>Établissement</th><th>Offre</th><th>Période</th><th class="n">Valeur annuelle</th><th class="n">Montant payé</th><th>Valable jusqu'au</th><th>Statut</th><th>Actions</th></tr>${D.map(x=>{const ab=f.abo[x.id]||{},s=statut(x,f);
   const ff=(ab.formule||ab.plan||"premium"),FN=({basic:"GRATUIT",moyen:"MOYEN",premium:"PREMIUM"}[ff]||ff.toUpperCase());
-  return`<tr><td><b>${x.nom}</b><div class="mu">${x.ville||""}</div><div class="mu">N° de série : <b>${window.wgpSerieOf?wgpSerieOf(x.id):""}</b></div></td><td><b style="color:${({basic:"#3b82f6",moyen:"#8b5cf6",premium:"#b45309"}[ff]||"#333")}">${FN}</b></td><td>${ab.periode||"–"}</td><td class="n">${ab.montant?fm(ab.montant):"–"}</td><td>${ab.fin?pxD(ab.fin):"–"}</td><td><span class="pl-b ${s.k}">${s.t}</span></td><td style="white-space:nowrap"><button class="btn" onclick="finPay('${x.id}')">${x.actif?"Paiement / renouveler":"Réactiver"}</button> <button class="btn g" onclick="finFormule('${x.id}')">Formule</button> ${x.actif?`<button class="btn g" onclick="platToggle('${x.id}')">Suspendre</button>`:""}</td></tr>`}).join("")||`<tr><td colspan="6" class="mu">Aucun établissement</td></tr>`}</table></div>
+  return`<tr><td><b>${x.nom}</b><div class="mu">${x.ville||""}</div><div class="mu">N° de série : <b>${window.wgpSerieOf?wgpSerieOf(x.id):""}</b></div></td><td><b style="color:${({basic:"#3b82f6",moyen:"#8b5cf6",premium:"#b45309"}[ff]||"#333")}">${FN}</b></td><td>${ab.periode||"–"}</td><td class="n">${ff==="premium"?`<span data-val="${x.id}">…</span>`:"–"}</td><td class="n">${ab.montant?fm(ab.montant):"–"}</td><td>${ab.fin?pxD(ab.fin):"–"}</td><td><span class="pl-b ${s.k}">${s.t}</span></td><td style="white-space:nowrap"><button class="btn" onclick="finPay('${x.id}')">${x.actif?"Paiement / renouveler":"Réactiver"}</button> <button class="btn g" onclick="finFormule('${x.id}')">Formule</button> ${x.actif?`<button class="btn g" onclick="platToggle('${x.id}')">Suspendre</button>`:""}</td></tr>`}).join("")||`<tr><td colspan="8" class="mu">Aucun établissement</td></tr>`}</table></div><p id="fi_total"></p>
  ${tarifCard}<p class="mu">Un espace suspendu n'est plus accessible à ses utilisateurs. Le paiement d'un abonnement l'active ou le réactive et prolonge sa date de fin. « Offert / gratuit » permet d'activer sans montant (offre, démonstration prolongée).</p></div>`}
 
 window.finFormule=id=>{
@@ -6597,7 +6622,35 @@ window.finPer=()=>{const p=$("fi_per").value;if($("fi_du")&&PER[p])$("fi_du").va
   const fo=($("fi_formule")||{}).value||"premium";
   const byF=t[fo]||{};
   const mt=byF[p]||(p==="annuel"&&window.WGP_TARIF_DEFAUT&&WGP_TARIF_DEFAUT[fo]?WGP_TARIF_DEFAUT[fo].annuel:t[p]);
-  if(mt && $("fi_mt")) $("fi_mt").value=mt;
+  if($("fi_mt")){if(fo==="premium"&&p==="annuel")$("fi_mt").value="";else if(mt)$("fi_mt").value=mt;finCalc()}
+};
+window.finAuto=async id=>{
+  const sb=window.WGPSupabase&&WGPSupabase.sb;if(!sb)return;
+  const {data,error}=await sb.rpc("effectifs_premium",{p_etab:id});
+  const r=data&&data[0];
+  if(error||!r){toast("Effectif non lu : saisissez-le à la main");return}
+  if(PSX.fa!==id||!$("fi_nb"))return;
+  if(r.type_etab)$("fi_type").value=r.type_etab;
+  $("fi_nb").value=r.eleves;finCalc();
+};
+window.finValeurs=async()=>{
+  const sb=window.WGPSupabase&&WGPSupabase.sb;
+  const cells=[...document.querySelectorAll("[data-val]")];
+  let total=0,manque=0;
+  await Promise.all(cells.map(async c=>{
+    const {data,error}=sb?await sb.rpc("effectifs_premium",{p_etab:c.dataset.val}):{error:1};
+    const r=data&&data[0];
+    if(error||!r){c.textContent="Effectif indisponible";manque++;return}
+    const type=r.type_etab==="prive"?"prive":"public",v=r.eleves*wgpTarifEleve(type);total+=v;
+    c.innerHTML="<b>"+v.toLocaleString("fr-FR")+' FCFA</b><div class="mu">'+r.eleves+" élèves × "+wgpTarifEleve(type).toLocaleString("fr-FR")+(type==="prive"?" (privé)":" (public)")+"</div>";
+  }));
+  const t=document.getElementById("fi_total");
+  if(t)t.innerHTML="Valeur annuelle totale Premium : <b>"+total.toLocaleString("fr-FR")+" FCFA</b>"+(manque?" (incomplète : "+manque+" effectif(s) non lu(s))":"");
+};
+window.finCalc=()=>{
+  if(!$("fi_mt")||!$("fi_nb")||$("fi_formule").value!=="premium"||$("fi_per").value!=="annuel")return;
+  const n=Math.max(0,Math.round(+$("fi_nb").value||0));
+  $("fi_mt").value=n?n*wgpTarifEleve($("fi_type").value):"";
 };
 window.finTarifSave=async()=>{
   loadRegistry();
@@ -6610,6 +6663,8 @@ window.finTarifSave=async()=>{
       annuel:Math.max(0,num("ft_"+k+"_a")||0)
     };
   });
+  f.tarif.premium.public=Math.max(0,num("ft_pub")||0)||1000;
+  f.tarif.premium.prive=Math.max(0,num("ft_pri")||0)||3500;
   /* compat anciennes clés */
   f.tarif.semestriel=f.tarif.premium.semestriel;
   f.tarif.annuel=f.tarif.premium.annuel;
@@ -6650,7 +6705,8 @@ window.finPaySave=()=>{loadRegistry();const f=F(),id=PSX.fa,e=findEtab(id);if(!e
  if(mt===0&&md!=="Offert / gratuit"){toast("Montant à 0 : choisissez le mode « Offert / gratuit »");return}
  const base=ab.fin&&ab.fin>=today()?ab.fin:today(),fin=addM(base,du);
  f.rec.unshift({id:uid(),date:dt,etab:id,montant:mt,mode:md,ref:clean($("fi_rf").value),note:"Abonnement "+((WGP_FORMULES[formule]||{}).nom||formule)+" · "+per+" · "+du+" mois"});
- f.abo[id]={periode:per,montant:mt||ab.montant||0,fin,formule};
+ if(window.WGPSupabase&&WGPSupabase.sb&&$("fi_type"))WGPSupabase.sb.rpc("fixer_type_etab",{p_etab:id,p_type:$("fi_type").value}).then(r=>{if(r.error)toast("Type non enregistré : "+r.error.message)});
+  f.abo[id]={periode:per,montant:mt||ab.montant||0,fin,formule,type:($("fi_type")||{}).value||ab.type||"public",eleves:Math.round(+($("fi_nb")||{}).value||0)||ab.eleves||0,n:ab.n||0};
  if(typeof currentEtabId!=="undefined" && currentEtabId===id){ try{ rolesApply(); }catch(x){} }
  const was=e.actif!==false;e.actif=true;saveRegistry();try{window.WGP_AMB&&WGP_AMB.onPaiement(f.rec[0],formule)}catch(x){}toast(was?"Paiement enregistré · valable jusqu'au "+pxD(fin):"Espace réactivé · valable jusqu'au "+pxD(fin));PSX.fa=null;platDraw()};
 window.finSuspExp=()=>{loadRegistry();const f=F(),t=today();let n=0;REGISTRY.etabs.forEach(e=>{const a=f.abo[e.id];if(e.actif!==false&&!e.demo&&a&&a.fin&&a.fin<t){e.actif=false;n++}});
@@ -6741,6 +6797,7 @@ function lic(){
 function fname(f){return(window.WGP_FORMULES&&WGP_FORMULES[f]&&WGP_FORMULES[f].nom)||String(f).toUpperCase()}
 function price(f){
   var R=reg(),t=((R.fin||{}).tarif||{})[f]||{},d=(window.WGP_TARIF_DEFAUT&&WGP_TARIF_DEFAUT[f])||{};
+  if(f==="premium")return wgpTarifEleve("public").toLocaleString("fr-FR")+" FCFA (public) ou "+wgpTarifEleve("prive").toLocaleString("fr-FR")+" FCFA (privé) par élève et par an";
   var a=t.annuel??d.annuel;return a!=null?Number(a).toLocaleString("fr-FR")+" FCFA par an":"selon le tarif communiqué par l’administrateur"
 }
 function msg(t){try{toast(t)}catch(e){}}
